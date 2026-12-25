@@ -1,0 +1,93 @@
+package io.github.r3tr0.elipse.download;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+
+
+public class MinecraftDownloader {
+    private final HttpClient httpClient = HttpClient.newHttpClient();
+
+    public Path downloadClient(JsonNode versionDetails, Path gameDirectory) throws IOException, InterruptedException{
+        String versionId = versionDetails.get("id").asText();
+
+        JsonNode clientInfo = versionDetails.get("downloads").get("client");
+
+        String downloadUrl = clientInfo.get("url").asText();
+        String expectedSha1 = clientInfo.get("sha1").asText();
+
+        Path versionDirectory = gameDirectory.resolve("versions").resolve(versionId);
+
+        Files.createDirectories(versionDirectory);
+
+        Path clientJar = versionDirectory.resolve(versionId + ".jar");
+        Path temporaryFile = versionDirectory.resolve(versionId + ".jar.download");
+
+        if (Files.exists(clientJar)){
+            String existingSha1 = calculateSha1(clientJar);
+
+            if (existingSha1.equalsIgnoreCase(expectedSha1)){
+                System.out.println("Minecraft client already downloaded.");
+                return clientJar;
+            }
+
+            System.out.println("Existing client is invalid. Downloading again...");
+        }
+
+        HttpRequest request = HttpRequest.newBuilder().uri(URI.create(downloadUrl)).GET().build();
+
+        HttpResponse<Path> response = httpClient.send(request, HttpResponse.BodyHandlers.ofFile(temporaryFile));
+
+        if (response.statusCode() != 200){
+            Files.deleteIfExists(temporaryFile);
+
+            throw new IOException("Failed to download Minecraft client. Http status: " + response.statusCode());
+        }
+
+        String downloadedSha1 = calculateSha1(temporaryFile);
+
+        if(!downloadedSha1.equalsIgnoreCase(expectedSha1)){
+            Files.deleteIfExists(temporaryFile);
+
+            throw new IOException("Minecraft client SHA-1 verification failed");
+        }
+
+        Files.move(temporaryFile, clientJar, StandardCopyOption.REPLACE_EXISTING);
+
+        System.out.println("Minecraft client downloaded successfully");
+        System.out.println("Client path: " + clientJar);
+
+        return clientJar;
+    }
+
+    private String calculateSha1(Path file) throws IOException {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-1");
+
+            try (InputStream inputStream = Files.newInputStream(file)) {
+                byte [] buffer = new byte[8192];
+                int bytesRead;
+
+                while ((bytesRead = inputStream.read(buffer)) != -1){
+                    digest.update(buffer, 0, bytesRead);
+                }
+            }
+
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException e){
+            throw new IllegalStateException("SHA-1 is not available", e);
+        }
+    }
+}
