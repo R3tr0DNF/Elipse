@@ -16,6 +16,16 @@ public class MinecraftArgumentsBuilder {
         String versionId = versionDetails.get("id").asText();
         String assetIndex = versionDetails.get("assetIndex").get("id").asText();
 
+        System.out.println("Version arguments format:");
+
+        if(versionDetails.has("minecraftArguments")){
+            System.out.println("Legacy arguments");
+        }else if (versionDetails.has("arguments")){
+            System.out.println("Modern arguments");
+        } else {
+            System.out.println("Unknown arguments format");
+        }
+
         arguments.add("--username");
         arguments.add(authentication.getUsername());
 

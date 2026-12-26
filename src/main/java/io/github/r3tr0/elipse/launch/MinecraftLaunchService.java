@@ -1,25 +1,36 @@
 package io.github.r3tr0.elipse.launch;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
 public class MinecraftLaunchService {
 
-    public List<String> buildCommand(String classpath, Path gameDirectory, int ramAllocation, String mainClass){
+    public List<String> buildCommand(String classpath, Path gameDirectory, int ramAllocation, String mainClass, List<String> gameArguments){
 
         List<String> command = new ArrayList<>();
 
-        Path javaExecutable = Path.of(System.getProperty("java.home"),"bin","java");
+        String osName = System.getProperty("os.name").toLowerCase();
+
+        String javaExecutableName = osName.contains("win") ? "java.exe" : "java";
+
+        Path javaExecutable = Path.of(System.getProperty("java.home"), "bin", javaExecutableName);
 
         command.add(javaExecutable.toString());
+
         command.add("-Xmx" + ramAllocation + "M");
 
-        command.add("-cp");
+        command.add("-Djava.library.path=" + gameDirectory.resolve("natives"));
 
+        command.add("-cp");
         command.add(classpath);
 
         command.add(mainClass);
+
+        command.add(mainClass);
+
+        command.addAll(gameArguments);
 
         return command;
     }
@@ -30,5 +41,16 @@ public class MinecraftLaunchService {
         for (int i = 0; i < command.size(); i++){
             System.out.println(command.get(i));
         }
+    }
+
+    public Process launch(List<String> command, Path gameDirectory) throws IOException {
+
+        ProcessBuilder processBuilder = new ProcessBuilder(command);
+
+        processBuilder.directory(gameDirectory.toFile());
+
+        processBuilder.inheritIO();
+
+        return processBuilder.start();
     }
 }

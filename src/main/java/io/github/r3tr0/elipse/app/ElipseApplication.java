@@ -176,14 +176,6 @@ public class ElipseApplication {
             // Get Minecraft main class
             String mainClass = versionDetails.get("mainClass").asText();
 
-            // Build launch command
-            MinecraftLaunchService launchService = new MinecraftLaunchService();
-
-            List<String> command = launchService.buildCommand(classpath, gameDirectory, config.getRamAllocation(), mainClass);
-
-            // Print launch command
-            launchService.printCommand(command);
-
             // Build Minecraft game arguments
             MinecraftArgumentsBuilder argumentsBuilder = new MinecraftArgumentsBuilder();
 
@@ -191,9 +183,32 @@ public class ElipseApplication {
 
             System.out.println("Minecraft game arguments:");
 
-            for (int i = 0; i < gameArguments.size(); i++) {
-                System.out.println(gameArguments.get(i));
+            // Build launch command
+
+            if (classpath == null || classpath.isBlank()){
+                throw new IOException("Minecraft classpath is empty");
             }
+
+            MinecraftLaunchService launchService = new MinecraftLaunchService();
+
+            List<String> command = launchService.buildCommand(classpath, gameDirectory, config.getRamAllocation(), mainClass, gameArguments);
+
+            //Print launch command
+
+            launchService.printCommand(command);
+
+            //Launch Minecraft (finally XDDDDDDDDDDD)
+
+            System.out.println("\nLaunching Minecraft...");
+
+            Process minecraftProcess = launchService.launch(command, gameDirectory);
+
+            System.out.println("Minecraft process started.");
+            System.out.println("Process ID: " + minecraftProcess.pid());
+
+            int exitCode = minecraftProcess.waitFor();
+
+            System.out.println("Minecraft exited with code: " + exitCode);
 
         } catch (IOException | InterruptedException e) {
             System.err.println("Error during Minecraft installation:");
