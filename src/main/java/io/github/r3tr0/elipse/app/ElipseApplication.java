@@ -191,7 +191,7 @@ public class ElipseApplication {
 
             MinecraftLaunchService launchService = new MinecraftLaunchService();
 
-            List<String> command = launchService.buildCommand(classpath, gameDirectory, config.getRamAllocation(), mainClass, gameArguments);
+            List<String> command = launchService.buildCommand(classpath, gameDirectory,versionId, config.getRamAllocation(), mainClass, gameArguments);
 
             //Print launch command
 
