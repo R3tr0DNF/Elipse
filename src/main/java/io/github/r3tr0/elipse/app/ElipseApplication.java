@@ -72,7 +72,7 @@ public class ElipseApplication {
         MinecraftInstallationService installationService = new MinecraftInstallationService();
 
         try {
-            Path clientJar = installationService.installLatestRelease();
+            Path clientJar = installationService.installVersion(config.getMinecraftVersion());
 
             System.out.println("Installed Minecraft Client:");
             System.out.println(clientJar);

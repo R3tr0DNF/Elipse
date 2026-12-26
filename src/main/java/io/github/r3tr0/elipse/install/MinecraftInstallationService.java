@@ -30,13 +30,45 @@ public class MinecraftInstallationService {
     private final AssetDownloader assetDownloader = new AssetDownloader();
 
     public Path installLatestRelease() throws IOException, InterruptedException {
-        List<MinecraftVersion> versions = versionService.getReleaseVersions();
 
-        if (versions.isEmpty()) {
-            throw new IOException("No minecraft realases found. ");
+        return installVersion("latest");
+    }
+
+    public Path installVersion(String versionId) throws IOException, InterruptedException {
+
+        List<MinecraftVersion> versions;
+
+        if (versionId.equalsIgnoreCase("latest")) {
+            versions = versionService.getReleaseVersions();
+        } else {
+            versions = versionService.getVersions();
         }
 
-        MinecraftVersion selectedVersion = versions.get(0);
+        if (versions.isEmpty()) {
+            throw new IOException("No Minecraft versions found.");
+        }
+
+        MinecraftVersion selectedVersion = null;
+
+        if (versionId.equalsIgnoreCase("latest")){
+
+            selectedVersion = versions.get(0);
+
+        } else {
+
+            for (int i = 0; i < versions.size(); i++) {
+                MinecraftVersion version = versions.get(i);
+
+                if (version.getId().equals(versionId)) {
+                    selectedVersion = version;
+                    break;
+                }
+            }
+        }
+
+        if (selectedVersion == null) {
+            throw new IOException("Minecraft version not found: " + versionId);
+        }
 
         System.out.println("Installing Minecraft: " + selectedVersion.getId());
 
@@ -46,18 +78,19 @@ public class MinecraftInstallationService {
 
         Path versionDirectory = gameDirectory.resolve("versions").resolve(selectedVersion.getId());
 
-        Files. createDirectories(versionDirectory);
+        Files.createDirectories(versionDirectory);
 
         Path versionJson = versionDirectory.resolve(selectedVersion.getId() + ".json");
 
         mapper.writerWithDefaultPrettyPrinter().writeValue(versionJson.toFile(), details);
 
-        System.out.println("Version metadata saved: ");
+        System.out.println("Version metadata saved:");
         System.out.println(versionJson);
 
         Path clientJar = downloader.downloadClient(details, gameDirectory);
 
         libraryDownloader.downloadLibraries(details, gameDirectory);
+
         assetDownloader.downloadAssets(details, gameDirectory);
 
         System.out.println("Minecraft installation completed");
