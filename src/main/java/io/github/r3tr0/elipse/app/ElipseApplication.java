@@ -10,14 +10,18 @@ import io.github.r3tr0.elipse.install.MinecraftInstallationService;
 import io.github.r3tr0.elipse.launch.ClasspathBuilder;
 import io.github.r3tr0.elipse.launch.MinecraftLaunchService;
 import io.github.r3tr0.elipse.launch.MinecraftArgumentsBuilder;
+import io.github.r3tr0.elipse.version.MinecraftVersion;
+import io.github.r3tr0.elipse.version.VersionManifestService;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Scanner;
 
 public class ElipseApplication {
 
@@ -29,6 +33,49 @@ public class ElipseApplication {
         System.out.println("Starting...");
 
         initialize();
+    }
+
+    private String selectMinecraftVersion() throws IOException, InterruptedException {
+
+        VersionManifestService versionService = new VersionManifestService();
+
+        List<MinecraftVersion> versions = versionService.getReleaseVersions();
+
+        System.out.println("\nMinecraft version catalog:");
+        System.out.println("0. Latest release");
+
+        int limit = Math.min(20, versions.size());
+
+        for (int i = 0; i < limit; i++){
+            MinecraftVersion version = versions.get(i);
+
+            System.out.println((i + 1) + ". " + version.getId() + " | " + version.getType() + " | " + version.getReleaseTime());
+        }
+
+        System.out.println("\nEnter a number or a version ID:");
+        System.out.println("Example: 1.20.1");
+        System.out.print("> ");
+
+        Scanner scanner = new Scanner(System.in);
+        String selection = scanner.nextLine().trim();
+
+        if (selection.equals("0")){
+            return "latest";
+        }
+
+        if (selection.matches("\\d+")) {
+            int index = Integer.parseInt(selection);
+
+            if (index >= 1 && index <= limit){
+                return versions.get(index - 1).getId();
+            }
+
+            throw new IOException("Invalid version selection");
+        }
+
+        versionService.getVersionById(selection);
+
+        return selection;
     }
 
     private void initialize() {
@@ -72,7 +119,9 @@ public class ElipseApplication {
         MinecraftInstallationService installationService = new MinecraftInstallationService();
 
         try {
-            Path clientJar = installationService.installVersion(config.getMinecraftVersion());
+            String selectedVersion = selectMinecraftVersion();
+
+            Path clientJar = installationService.installVersion(selectedVersion);
 
             System.out.println("Installed Minecraft Client:");
             System.out.println(clientJar);

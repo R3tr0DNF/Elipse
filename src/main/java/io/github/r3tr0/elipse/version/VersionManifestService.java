@@ -1,6 +1,7 @@
 package io.github.r3tr0.elipse.version;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.r3tr0.elipse.launch.MinecraftArgumentsBuilder;
 
 import java.io.IOException;
 import java.net.URI;
@@ -36,7 +37,7 @@ public class VersionManifestService {
         List<MinecraftVersion> versions = new ArrayList<>();
 
         for (JsonNode node : versionsNode){
-            MinecraftVersion version = new MinecraftVersion(node.get("id").asText(), node.get("type").asText(), node.get("url").asText());
+            MinecraftVersion version = new MinecraftVersion(node.get("id").asText(), node.get("type").asText(), node.get("url").asText(), node.get("releaseTime").asText());
             versions.add(version);
         }
         return versions;
@@ -44,7 +45,48 @@ public class VersionManifestService {
 
     public List<MinecraftVersion> getReleaseVersions() throws IOException, InterruptedException {
         List<MinecraftVersion> allVersions = getVersions();
-        return allVersions.stream().filter(version -> version.getType().equals("release")).toList();
+        List<MinecraftVersion> releases = new ArrayList<>();
+
+        for (int i = 0; i < allVersions.size(); i++){
+
+            MinecraftVersion version = allVersions.get(i);
+
+            if(version.getType().equals("release")) {
+                releases.add(version);
+            }
+        }
+        return releases;
+    }
+
+    public List<MinecraftVersion> getSnapshotVersions() throws IOException, InterruptedException {
+
+        List<MinecraftVersion> allVersions = getVersions();
+        List<MinecraftVersion> snapshots = new ArrayList<>();
+
+        for (int i = 0; i < allVersions.size(); i++) {
+            MinecraftVersion version = allVersions.get(i);
+
+            if (version.getType().equals("snapshot")){
+                snapshots.add(version);
+            }
+        }
+
+        return snapshots;
+    }
+
+    public MinecraftVersion getVersionById(String versionId) throws IOException, InterruptedException {
+
+        List<MinecraftVersion> versions = getVersions();
+
+        for (int i = 0; i <versions.size(); i++){
+            MinecraftVersion version = versions.get(i);
+
+            if (version.getId().equals(versionId)){
+                return version;
+            }
+        }
+
+        throw new IOException("Minecraft version not found :" + versionId);
     }
 
     public JsonNode getVersionDetails(MinecraftVersion version) throws IOException, InterruptedException {
