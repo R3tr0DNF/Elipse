@@ -58,6 +58,12 @@ Download the latest release from the [GitHub Releases](https://github.com/R3tr0D
 ```bash
 ./bin/Elipse
 ```
+Make sure Java 25 is installed, if you had other version of java install java 25 (sudo dnf install java-25-openjdk) and run this command.
+
+Run Elipse from the extracted distribution directory:
+
+```bash
+JAVA_HOME=/usr/lib/jvm/java-25-openjdk PATH=/usr/lib/jvm/java-25-openjdk/bin:$PATH ./bin/Elipse
 
 
 
