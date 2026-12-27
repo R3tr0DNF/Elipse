@@ -64,7 +64,7 @@ Run Elipse from the extracted distribution directory:
 
 ```bash
 JAVA_HOME=/usr/lib/jvm/java-25-openjdk PATH=/usr/lib/jvm/java-25-openjdk/bin:$PATH ./bin/Elipse
-
+```
 
 
 ## Project Status
