@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "org.github.r3tr0"
-version = "0.1.0-SNAPSHOT"
+version = "0.1.0-alpha"
 
 repositories {
     mavenCentral()
