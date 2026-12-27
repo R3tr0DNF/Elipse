@@ -60,7 +60,7 @@ public class LauncherConfig {
         if (profiles == null || profiles.isEmpty()) {
             profiles = new ArrayList<>();
 
-            PlayerProfile defaultProfile = new PlayerProfile("R3tr0");
+            PlayerProfile defaultProfile = new PlayerProfile("Player");
             profiles.add(defaultProfile);
             activeProfileId = defaultProfile.getId();
         }
