@@ -3,7 +3,7 @@
 
 **A lightweight (i guess... xd) Minecraft Java Edition launcher written in Java.**
 
-Elipse is an experimental launcher of Minecraft Java Edition focused in offline player profiles (no premium basically... lol), sooo try and give me feedback (this message is for you Dax, Chebas or Renato lol)
+Elipse is an experimental launcher of Minecraft Java Editionsooo try and give me feedback (this message is for you Dax, Chebas or Renato lol)
 
 
 
