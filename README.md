@@ -87,6 +87,8 @@ Elipse is an independent Minecraft launcher and is not affiliated with, endorsed
 
 Minecraft is a trademark of Mojang Studios.
 
+
+
 ## License
 
 License information will be added when the project license is selected.
