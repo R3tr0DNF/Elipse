@@ -10,12 +10,13 @@ import io.github.r3tr0.elipse.install.MinecraftInstallationService;
 import io.github.r3tr0.elipse.launch.ClasspathBuilder;
 import io.github.r3tr0.elipse.launch.MinecraftLaunchService;
 import io.github.r3tr0.elipse.launch.MinecraftArgumentsBuilder;
+import io.github.r3tr0.elipse.profile.ProfileManager;
+import io.github.r3tr0.elipse.profile.PlayerProfile;
 import io.github.r3tr0.elipse.version.MinecraftVersion;
 import io.github.r3tr0.elipse.version.VersionManifestService;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -35,7 +36,7 @@ public class ElipseApplication {
         initialize();
     }
 
-    private String selectMinecraftVersion() throws IOException, InterruptedException {
+    private String selectMinecraftVersion(Scanner scanner) throws IOException, InterruptedException {
 
         VersionManifestService versionService = new VersionManifestService();
 
@@ -46,7 +47,7 @@ public class ElipseApplication {
 
         int limit = Math.min(20, versions.size());
 
-        for (int i = 0; i < limit; i++){
+        for (int i = 0; i < limit; i++) {
             MinecraftVersion version = versions.get(i);
 
             System.out.println((i + 1) + ". " + version.getId() + " | " + version.getType() + " | " + version.getReleaseTime());
@@ -56,17 +57,16 @@ public class ElipseApplication {
         System.out.println("Example: 1.20.1");
         System.out.print("> ");
 
-        Scanner scanner = new Scanner(System.in);
         String selection = scanner.nextLine().trim();
 
-        if (selection.equals("0")){
+        if (selection.equals("0")) {
             return "latest";
         }
 
         if (selection.matches("\\d+")) {
             int index = Integer.parseInt(selection);
 
-            if (index >= 1 && index <= limit){
+            if (index >= 1 && index <= limit) {
                 return versions.get(index - 1).getId();
             }
 
@@ -76,6 +76,135 @@ public class ElipseApplication {
         versionService.getVersionById(selection);
 
         return selection;
+    }
+
+    private boolean manageProfiles(ProfileManager profileManager, Scanner scanner) throws IOException {
+
+        while (true) {
+            PlayerProfile activeProfile = profileManager.getActiveProfile();
+
+            System.out.println("\n========== ELIPSE PROFILES ==========");
+            System.out.println("Active profile: " + activeProfile.getUsername());
+            System.out.println();
+            System.out.println("1. List profiles");
+            System.out.println("2. Create profile");
+            System.out.println("3. Select profile");
+            System.out.println("4. Delete profile");
+            System.out.println("5. Play Minecraft");
+            System.out.println("0. Exit");
+            System.out.print("> ");
+
+            if (!scanner.hasNextLine()) {
+                return false;
+            }
+
+            String option = scanner.nextLine().trim();
+
+            switch (option) {
+
+                case "1":
+                    List<PlayerProfile> profiles = profileManager.getProfiles();
+
+                    System.out.println("\nAvailable profiles:");
+
+                    for (int i = 0; i < profiles.size(); i++) {
+                        PlayerProfile profile = profiles.get(i);
+
+                        String active = profile.getId().equals(profileManager.getActiveProfile().getId()) ? " [ACTIVE]" : "";
+
+                        System.out.println((i + 1) + ". " + profile.getUsername() + active);
+                    }
+
+                    break;
+
+                case "2":
+                    System.out.print("Enter username: ");
+
+                    String username = scanner.nextLine().trim();
+
+                    try {
+                        PlayerProfile newProfile = profileManager.createProfile(username);
+                        System.out.println("Profile created: " + newProfile.getUsername());
+                    } catch (IllegalArgumentException e) {
+                        System.out.println("Error: " + e.getMessage());
+                    }
+
+                    break;
+
+                case "3":
+                    profiles = profileManager.getProfiles();
+
+                    System.out.println("\nSelect a profile:");
+
+                    for (int i = 0; i < profiles.size(); i++) {
+                        System.out.println((i + 1) + ". " + profiles.get(i).getUsername());
+                    }
+
+                    System.out.print("> ");
+
+                    String selection = scanner.nextLine().trim();
+
+                    try {
+                        int index = Integer.parseInt(selection);
+
+                        if (index < 1 || index > profiles.size()) {
+                            System.out.println("Invalid selection.");
+                            break;
+                        }
+
+                        profileManager.selectProfile(profiles.get(index - 1).getId());
+
+                        System.out.println("Active profile changed to: " + profileManager.getActiveProfile().getUsername());
+                    } catch (NumberFormatException e) {
+                        System.out.println("Enter a valid number.");
+                    }
+
+                    break;
+
+                case "4":
+                    profiles = profileManager.getProfiles();
+
+                    System.out.println("\nSelect a profile to delete:");
+
+                    for (int i = 0; i < profiles.size(); i++) {
+                        System.out.println((i + 1) + ". " + profiles.get(i).getUsername());
+                    }
+
+                    System.out.print("> ");
+
+                    selection = scanner.nextLine().trim();
+
+                    try {
+                        int index = Integer.parseInt(selection);
+
+                        if (index < 1 || index > profiles.size()) {
+                            System.out.println("Invalid selection.");
+                            break;
+                        }
+
+                        PlayerProfile selectedProfile = profiles.get(index - 1);
+
+                        profileManager.deleteProfile(selectedProfile.getId());
+
+                        System.out.println("Profile deleted: " + selectedProfile.getUsername());
+                    } catch (NumberFormatException e) {
+                        System.out.println("Enter a valid number.");
+                    } catch (IllegalStateException e) {
+                        System.out.println("Error: " + e.getMessage());
+                    }
+
+                    break;
+
+                case "5":
+                    return true;
+
+                case "0":
+                    return false;
+
+                default:
+                    System.out.println("Invalid option.");
+            }
+        }
     }
 
     private void initialize() {
@@ -100,12 +229,14 @@ public class ElipseApplication {
         // Load launcher configuration
         ConfigService configService = new ConfigService();
         LauncherConfig config;
+        ProfileManager profileManager;
 
         try {
             config = configService.load();
+            profileManager = new ProfileManager(config, configService);
 
-            System.out.println("Player: " + config.getProfile().getUsername());
-            System.out.println("UUID: " + config.getProfile().getOfflineUuid());
+            System.out.println("Player: " + config.getActiveProfile().getUsername());
+            System.out.println("UUID: " + config.getActiveProfile().getOfflineUuid());
             System.out.println("RAM: " + config.getRamAllocation() + "MB");
             System.out.println("Version: " + config.getMinecraftVersion());
 
@@ -115,11 +246,27 @@ public class ElipseApplication {
             return;
         }
 
+        Scanner scanner = new Scanner(System.in);
+
+        try {
+            boolean shouldLaunch = manageProfiles(profileManager, scanner);
+
+            if (!shouldLaunch) {
+                System.out.println("Elipse closed.");
+                return;
+            }
+
+        } catch (IOException e) {
+            System.err.println("Failed to save profile changes:");
+            e.printStackTrace();
+            return;
+        }
+
         // Install Minecraft
         MinecraftInstallationService installationService = new MinecraftInstallationService();
 
         try {
-            String selectedVersion = selectMinecraftVersion();
+            String selectedVersion = selectMinecraftVersion(scanner);
 
             Path clientJar = installationService.installVersion(selectedVersion);
 
@@ -129,12 +276,10 @@ public class ElipseApplication {
             // Initialize game directory
             Path gameDirectory = AppPaths.getDefaultMinecraftDirectory();
 
-            //obtain the installed Minecraft version ID
-
+            // Obtain the installed Minecraft version ID
             String versionId = clientJar.getFileName().toString().replace(".jar", "");
 
             // Load Minecraft version metadata
-
             Path versionJson = gameDirectory.resolve("versions").resolve(versionId).resolve(versionId + ".json");
 
             ObjectMapper mapper = new ObjectMapper();
@@ -143,11 +288,10 @@ public class ElipseApplication {
 
             System.out.println("Selected Minecraft version: " + versionId);
 
-
             // Initialize offline authentication
             OfflineAuthenticationProvider provider = new OfflineAuthenticationProvider();
 
-            authenticationResult = provider.authenticate(config.getProfile().getUsername());
+            authenticationResult = provider.authenticate(config.getActiveProfile().getUsername());
 
             System.out.println("Offline authentication:");
             System.out.println("Username: " + authenticationResult.getUsername());
@@ -184,21 +328,18 @@ public class ElipseApplication {
             System.out.println("Minecraft game arguments:");
 
             // Build launch command
-
-            if (classpath == null || classpath.isBlank()){
+            if (classpath == null || classpath.isBlank()) {
                 throw new IOException("Minecraft classpath is empty");
             }
 
             MinecraftLaunchService launchService = new MinecraftLaunchService();
 
-            List<String> command = launchService.buildCommand(classpath, gameDirectory,versionId, config.getRamAllocation(), mainClass, gameArguments);
+            List<String> command = launchService.buildCommand(classpath, gameDirectory, versionId, config.getRamAllocation(), mainClass, gameArguments);
 
-            //Print launch command
-
+            // Print launch command
             launchService.printCommand(command);
 
-            //Launch Minecraft (finally XDDDDDDDDDDD)
-
+            // Launch Minecraft (finally XDDDDDDDDDDD)
             System.out.println("\nLaunching Minecraft...");
 
             Process minecraftProcess = launchService.launch(command, gameDirectory);

@@ -2,12 +2,28 @@ package io.github.r3tr0.elipse.config;
 
 import io.github.r3tr0.elipse.profile.PlayerProfile;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class LauncherConfig {
 
-    private int ramAllocation = 4096;
-    private String minecraftVersion = "latest";
-    private PlayerProfile profile = new PlayerProfile();
+    private int ramAllocation;
+    private String minecraftVersion;
 
+    private List<PlayerProfile> profiles;
+    private String activeProfileId;
+
+    public LauncherConfig() {
+        this.ramAllocation = 4096;
+        this.minecraftVersion = "latest";
+
+        this.profiles = new ArrayList<>();
+
+        PlayerProfile defaultProfile = new PlayerProfile("R3tr0");
+
+        this.profiles.add(defaultProfile);
+        this.activeProfileId = defaultProfile.getId();
+    }
     public int getRamAllocation() {
         return ramAllocation;
     }
@@ -24,11 +40,41 @@ public class LauncherConfig {
         this.minecraftVersion = minecraftVersion;
     }
 
-    public PlayerProfile getProfile(){
-        return profile;
+    public List<PlayerProfile> getProfiles(){
+        return profiles;
     }
 
-    public void setProfile(PlayerProfile profile){
-        this.profile = profile;
+    public  void setProfiles(List<PlayerProfile> profiles){
+        this.profiles = profiles;
+    }
+
+    public String getActiveProfileId() {
+        return activeProfileId;
+    }
+
+    public void setActiveProfileId(String activeProfileId) {
+        this.activeProfileId = activeProfileId;
+    }
+
+    public PlayerProfile getActiveProfile() {
+        if (profiles == null || profiles.isEmpty()) {
+            profiles = new ArrayList<>();
+
+            PlayerProfile defaultProfile = new PlayerProfile("R3tr0");
+            profiles.add(defaultProfile);
+            activeProfileId = defaultProfile.getId();
+        }
+
+        for (int i = 0; i < profiles.size(); i++){
+
+            PlayerProfile profile = profiles.get(i);
+
+            if (profile.getId().equals(activeProfileId)) {
+                return profile;
+            }
+        }
+
+        activeProfileId = profiles.get(0).getId();
+        return profiles.get(0);
     }
 }
