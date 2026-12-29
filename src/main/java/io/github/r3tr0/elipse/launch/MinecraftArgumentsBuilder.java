@@ -124,24 +124,7 @@ public class MinecraftArgumentsBuilder {
 
             if (argument.isTextual()) {
 
-                String value = argument.asText();
-
-                value = value.replace("${classpath}", classpath);
-
-                value = value.replace("${natives_directory}",  nativesDirectory.toAbsolutePath().toString());
-
-                value = value.replace("${library_directory}", gameDirectory.resolve("libraries").toAbsolutePath().toString());
-
-                value = value.replace("${classpath_separator}", System.getProperty("path.separator"));
-
-                value = value.replace("${version_name}", versionDetails.path("id").asText());
-
-                value = value.replace("${version_type}", versionDetails.path("type").asText("release"));
-
-                value = value.replace("${launcher_name}", "Elipse");
-
-                value = value.replace("${launcher_version}", "0.2.0");
-
+                String value = replaceJvmVariables(argument.asText(), versionDetails, gameDirectory, nativesDirectory, classpath);
                 arguments.add(value);
                 continue;
             }
@@ -157,12 +140,12 @@ public class MinecraftArgumentsBuilder {
                     continue;
                 }
 
-                if (value.isTextual()){
-                    arguments.add(value.asText());
-                } else if (value.isArray()){
+                if (value.isTextual()) {
+                    arguments.add(replaceJvmVariables(value.asText(), versionDetails, gameDirectory, nativesDirectory, classpath));
+                } else if (value.isArray()) {
                     for (JsonNode item : value) {
                         if (item.isTextual()) {
-                            arguments.add(item.asText());
+                            arguments.add(replaceJvmVariables(item.asText(), versionDetails, gameDirectory, nativesDirectory, classpath));
                         }
                     }
                 }
@@ -170,7 +153,27 @@ public class MinecraftArgumentsBuilder {
         }
 
         return filterManagedArguments(arguments);
+    }
 
+    private String replaceJvmVariables(String value, JsonNode versionDetails, Path gameDirectory, Path nativesDirectory, String classpath){
+
+        value = value.replace("${classpath}", classpath);
+
+        value = value.replace("${natives_directory}",  nativesDirectory.toAbsolutePath().toString());
+
+        value = value.replace("${library_directory}", gameDirectory.resolve("libraries").toAbsolutePath().toString());
+
+        value = value.replace("${classpath_separator}", System.getProperty("path.separator"));
+
+        value = value.replace("${version_name}", versionDetails.path("id").asText());
+
+        value = value.replace("${version_type}", versionDetails.path("type").asText("release"));
+
+        value = value.replace("${launcher_name}", "Elipse");
+
+        value = value.replace("${launcher_version}", "0.2.0");
+
+        return value;
     }
 
     private boolean isAllowed(JsonNode rules, Map<String, Boolean> features) {
