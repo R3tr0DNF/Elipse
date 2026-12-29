@@ -9,6 +9,7 @@ public class LauncherConfig {
 
     private int ramAllocation;
     private String minecraftVersion;
+    private String javaPath;
 
     private List<PlayerProfile> profiles;
     private String activeProfileId;
@@ -16,6 +17,7 @@ public class LauncherConfig {
     public LauncherConfig() {
         this.ramAllocation = 4096;
         this.minecraftVersion = "latest";
+        this.javaPath = "";
 
         this.profiles = new ArrayList<>();
 
@@ -39,6 +41,14 @@ public class LauncherConfig {
 
     public void setMinecraftVersion(String minecraftVersion) {
         this.minecraftVersion = minecraftVersion;
+    }
+
+    public String getJavaPath() {
+        return javaPath;
+    }
+
+    public void setJavaPath(String javaPath) {
+        this.javaPath = javaPath;
     }
 
     public List<PlayerProfile> getProfiles(){

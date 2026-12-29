@@ -8,6 +8,7 @@ import io.github.r3tr0.elipse.config.ConfigService;
 import io.github.r3tr0.elipse.config.LauncherConfig;
 import io.github.r3tr0.elipse.install.MinecraftInstallationService;
 import io.github.r3tr0.elipse.launch.ClasspathBuilder;
+import io.github.r3tr0.elipse.launch.JavaRuntimeService;
 import io.github.r3tr0.elipse.launch.MinecraftLaunchService;
 import io.github.r3tr0.elipse.launch.MinecraftArgumentsBuilder;
 import io.github.r3tr0.elipse.profile.ProfileManager;
@@ -78,7 +79,7 @@ public class ElipseApplication {
         return selection;
     }
 
-    private boolean manageProfiles(ProfileManager profileManager, Scanner scanner) throws IOException {
+    private boolean manageProfiles(ProfileManager profileManager, LauncherConfig config, ConfigService configService, Scanner scanner) throws IOException {
 
         while (true) {
             PlayerProfile activeProfile = profileManager.getActiveProfile();
@@ -91,6 +92,8 @@ public class ElipseApplication {
             System.out.println("3. Select profile");
             System.out.println("4. Delete profile");
             System.out.println("5. Play Minecraft");
+            System.out.println("6. Configure Java path");
+            System.out.println("7. Detect Java installations");
             System.out.println("0. Exit");
             System.out.print("> ");
 
@@ -198,6 +201,93 @@ public class ElipseApplication {
                 case "5":
                     return true;
 
+                case "6":
+                    System.out.println("\nCurrent Java path: " + (config.getJavaPath().isBlank() ? "System default" : config.getJavaPath()));
+
+                    System.out.println("Enter Java executable path (empty for system default):");
+                    System.out.print("> ");
+
+                    String javaPath = scanner.nextLine().trim();
+
+                    if (javaPath.isBlank()) {
+                        config.setJavaPath("");
+                        configService.save(config);
+
+                        System.out.println("System default Java selected.");
+                        break;
+                    }
+
+                    try {
+                        Path javaExecutable = Path.of(javaPath);
+
+                        if (!javaExecutable.isAbsolute() || !Files.exists(javaExecutable) || !Files.isRegularFile(javaExecutable)) {
+
+                            System.out.println("Invalid Java executable path.");
+                            break;
+                        }
+
+                        config.setJavaPath(javaExecutable.toString());
+                        configService.save(config);
+
+                        System.out.println("Java path saved successfully.");
+
+                    } catch (java.nio.file.InvalidPathException e) {
+                        System.out.println("Invalid path format.");
+                    } catch (IOException e) {
+                        System.out.println("Failed to save Java path: " + e.getMessage());
+                    }
+
+                    break;
+
+                case "7":
+
+                    JavaRuntimeService javaRuntimeService = new JavaRuntimeService();
+
+                    List<Path> javaInstallations = javaRuntimeService.detectJavaInstallations();
+
+                    if (javaInstallations.isEmpty()) {
+                        System.out.println("No Java installations detected.");
+                        break;
+                    }
+
+                    System.out.println("\nDetected Java installations:");
+
+                    for (int i = 0; i < javaInstallations.size(); i++) {
+                        System.out.println((i + 1) + ". " + javaInstallations.get(i));
+                    }
+
+                    System.out.println("0. Cancel");
+                    System.out.print("> ");
+
+                    String javaSelection = scanner.nextLine().trim();
+
+                    try {
+                        int index = Integer.parseInt(javaSelection);
+
+                        if (index == 0) {
+                            break;
+                        }
+
+                        if (index < 1 || index > javaInstallations.size()) {
+                            System.out.println("Invalid selection.");
+                            break;
+                        }
+
+                        Path selectedJava = javaInstallations.get(index - 1);
+
+                        config.setJavaPath(selectedJava.toString());
+                        configService.save(config);
+
+                        System.out.println("Java selected: " + selectedJava);
+
+                    } catch (NumberFormatException e) {
+                        System.out.println("Enter a valid number.");
+                    } catch (IOException e) {
+                        System.out.println("Failed to save Java path: " + e.getMessage());
+                    }
+
+                    break;
+
                 case "0":
                     return false;
 
@@ -249,7 +339,7 @@ public class ElipseApplication {
         Scanner scanner = new Scanner(System.in);
 
         try {
-            boolean shouldLaunch = manageProfiles(profileManager, scanner);
+            boolean shouldLaunch = manageProfiles(profileManager, config, configService, scanner);
 
             if (!shouldLaunch) {
                 System.out.println("Elipse closed.");
@@ -336,7 +426,29 @@ public class ElipseApplication {
 
             MinecraftLaunchService launchService = new MinecraftLaunchService();
 
-            List<String> command = launchService.buildCommand(classpath, gameDirectory, versionId, config.getRamAllocation(), mainClass, jvmArguments, gameArguments);
+            int javaMajorVersion = launchService.getJavaMajorVersion(config.getJavaPath());
+
+            System.out.println("Java selected: " + javaMajorVersion);
+
+            JsonNode requiredJavaVersion = versionDetails.path("javaVersion").path("majorVersion");
+
+            if (!requiredJavaVersion.isMissingNode() && !requiredJavaVersion.isNull()) {
+
+                int requiredJavaMajor = requiredJavaVersion.asInt();
+
+                System.out.println("Java required: " + requiredJavaMajor);
+
+                if (javaMajorVersion < requiredJavaMajor) {
+                    throw new IOException(
+                            "Incompatible Java version. Minecraft requires Java " + requiredJavaMajor + " or newer, but Java " + javaMajorVersion + " is selected.");
+                }
+
+            } else {
+                System.out.println("No explicit Java requirement found in version metadata.");
+            }
+
+            List<String> command = launchService.buildCommand(config.getJavaPath(), classpath, gameDirectory, versionId, config.getRamAllocation(), mainClass, jvmArguments, gameArguments);
+
 
             // Print launch command
             launchService.printCommand(command);

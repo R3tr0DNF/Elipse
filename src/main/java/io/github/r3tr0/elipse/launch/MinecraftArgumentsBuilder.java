@@ -35,9 +35,11 @@ public class MinecraftArgumentsBuilder {
                 .replace("${version_name}", versionDetails.get("id").asText())
                 .replace("${game_directory}", gameDirectory.toAbsolutePath().toString())
                 .replace("${assets_root}", assetsDirectory.toAbsolutePath().toString())
+                .replace("${game_assets}", assetsDirectory.toAbsolutePath().toString())
                 .replace("${assets_index_name}", getAssetIndexName(versionDetails))
                 .replace("${auth_uuid}", authentication.getUuid().toString())
                 .replace("${auth_access_token}", authentication.getAccessToken())
+                .replace("${auth_session}", "0")
                 .replace("${user_type}", authentication.getUserType())
                 .replace("${version_type}", versionDetails.has("type") ? versionDetails.get("type").asText(): "release");
     }
@@ -50,6 +52,12 @@ public class MinecraftArgumentsBuilder {
 
         for (int i = 0; i < arguments.size(); i++) {
             arguments.set(i, replaceVariables(arguments.get(i), authentication, versionDetails, gameDirectory, assetsDirectory));
+        }
+
+        System.out.println("Resolved legacy arguments:");
+
+        for (String argument : arguments) {
+            System.out.println(argument);
         }
 
         return arguments;

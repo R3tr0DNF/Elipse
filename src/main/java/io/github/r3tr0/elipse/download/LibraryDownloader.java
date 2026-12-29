@@ -69,7 +69,20 @@ public class LibraryDownloader {
 
             } else if (library.has("name")) {
 
-                wasDownloaded = downloadLegacyLibrary(library, librariesDirectory);
+                String libraryName = library.path("name").asText();
+                String artifactName = libraryName.split(":")[1];
+
+                boolean hasNativeClassifiers = library.has("natives");
+
+                // Some legacy platform libraries only provide native classifier JARs.
+                if (hasNativeClassifiers && artifactName.endsWith("-platform")) {
+
+                    System.out.println("Skipping legacy main artifact for native-only library: " + libraryName);
+
+                } else {
+
+                    wasDownloaded = downloadLegacyLibrary(library, librariesDirectory);
+                }
             }
 
             if (wasDownloaded) {
