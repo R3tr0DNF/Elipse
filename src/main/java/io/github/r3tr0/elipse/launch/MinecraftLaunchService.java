@@ -7,7 +7,7 @@ import java.util.List;
 
 public class MinecraftLaunchService {
 
-    public List<String> buildCommand(String javaPath, String classpath, Path gameDirectory, String versionId, int ramAllocation, String mainClass, List<String> jvmArguments, List<String> gameArguments){
+    public List<String> buildCommand(String javaPath, String classpath, Path gameDirectory, String versionId,int ramMimimum,  int ramAllocation, String mainClass, List<String> jvmArguments, List<String> gameArguments){
 
         List<String> command = new ArrayList<>();
 
@@ -30,6 +30,7 @@ public class MinecraftLaunchService {
 
         command.add(javaExecutable.toString());
 
+        command.add("-Xms" + ramMimimum + "M");
         command.add("-Xmx" + ramAllocation + "M");
 
         Path nativesDirectory = gameDirectory.resolve("versions").resolve(versionId).resolve("natives");

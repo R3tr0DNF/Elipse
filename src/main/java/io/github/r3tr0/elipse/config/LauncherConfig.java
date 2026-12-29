@@ -8,16 +8,22 @@ import java.util.List;
 public class LauncherConfig {
 
     private int ramAllocation;
+    private int ramMinimum;
+
     private String minecraftVersion;
     private String javaPath;
+    private List<String> customJvmArguments;
 
     private List<PlayerProfile> profiles;
     private String activeProfileId;
 
     public LauncherConfig() {
         this.ramAllocation = 4096;
+        this.ramMinimum = 1024;
         this.minecraftVersion = "latest";
+
         this.javaPath = "";
+        this.customJvmArguments = new ArrayList<>();
 
         this.profiles = new ArrayList<>();
 
@@ -35,6 +41,14 @@ public class LauncherConfig {
         this.ramAllocation = ramAllocation;
     }
 
+    public int getRamMinimum() {
+        return ramMinimum;
+    }
+
+    public void setRamMinimum(int ramMinimum) {
+        this.ramMinimum = ramMinimum;
+    }
+
     public String getMinecraftVersion(){
         return minecraftVersion;
     }
@@ -49,6 +63,14 @@ public class LauncherConfig {
 
     public void setJavaPath(String javaPath) {
         this.javaPath = javaPath;
+    }
+
+    public List<String> getCustomJvmArguments() {
+        return customJvmArguments;
+    }
+
+    public void setCustomJvmArguments(List<String> customJvmArguments) {
+        this.customJvmArguments = customJvmArguments;
     }
 
     public List<PlayerProfile> getProfiles(){

@@ -94,6 +94,8 @@ public class ElipseApplication {
             System.out.println("5. Play Minecraft");
             System.out.println("6. Configure Java path");
             System.out.println("7. Detect Java installations");
+            System.out.println("8. Configure RAM");
+            System.out.println("9. Configure custom JVM arguments");
             System.out.println("0. Exit");
             System.out.print("> ");
 
@@ -288,6 +290,116 @@ public class ElipseApplication {
 
                     break;
 
+                case "8":
+
+                    System.out.println("\nCurrent RAM configuration:");
+                    System.out.println("Minimum: " + config.getRamMinimum() + " MB");
+                    System.out.println("Maximum: " + config.getRamAllocation() + " MB");
+
+                    System.out.print("Enter minimum RAM in MB: ");
+                    String minimumInput = scanner.nextLine().trim();
+
+                    System.out.print("Enter maximum RAM in MB: ");
+                    String maximumInput = scanner.nextLine().trim();
+
+                    try {
+                        int ramMinimum = Integer.parseInt(minimumInput);
+                        int ramMaximum = Integer.parseInt(maximumInput);
+
+                        if (ramMinimum < 256 || ramMaximum < 512) {
+                            System.out.println("RAM values are too low.");
+                            break;
+                        }
+
+                        if (ramMinimum > ramMaximum) {
+                            System.out.println("Minimum RAM cannot exceed maximum RAM.");
+                            break;
+                        }
+
+                        config.setRamMinimum(ramMinimum);
+                        config.setRamAllocation(ramMaximum);
+
+                        configService.save(config);
+
+                        System.out.println("RAM configuration saved successfully.");
+
+                    } catch (NumberFormatException e) {
+                        System.out.println("Enter valid integer values.");
+                    } catch (IOException e) {
+                        System.out.println("Failed to save RAM configuration: " + e.getMessage());
+                    }
+
+                    break;
+
+                case "9":
+
+                    System.out.println("\nCurrent custom JVM arguments:");
+
+                    List<String> customArguments = config.getCustomJvmArguments();
+
+                    if (customArguments.isEmpty()) {
+                        System.out.println("(No custom arguments configured)");
+                    } else {
+                        for (int i = 0; i < customArguments.size(); i++) {
+                            System.out.println((i + 1) + ". " + customArguments.get(i));
+                        }
+                    }
+
+                    System.out.println("\nEnter a JVM argument to add.");
+                    System.out.println("Enter 'remove' to remove an argument.");
+                    System.out.println("Enter 'clear' to remove all arguments.");
+                    System.out.println("Enter 'back' to return.");
+                    System.out.print("> ");
+
+                    String argumentInput = scanner.nextLine().trim();
+
+                    if (argumentInput.equalsIgnoreCase("back")) {
+                        break;
+                    }
+
+                    if (argumentInput.equalsIgnoreCase("clear")) {
+                        config.getCustomJvmArguments().clear();
+                        configService.save(config);
+                        System.out.println("Custom JVM arguments cleared.");
+                        break;
+                    }
+
+                    if (argumentInput.equalsIgnoreCase("remove")) {
+                        System.out.print("Enter argument number to remove: ");
+                        String removeInput = scanner.nextLine().trim();
+
+                        try {
+                            int index = Integer.parseInt(removeInput);
+
+                            if (index < 1 || index > config.getCustomJvmArguments().size()) {
+                                System.out.println("Invalid selection.");
+                                break;
+                            }
+
+                            config.getCustomJvmArguments().remove(index - 1);
+                            configService.save(config);
+
+                            System.out.println("JVM argument removed.");
+
+                        } catch (NumberFormatException e) {
+                            System.out.println("Enter a valid number.");
+                        }
+
+                        break;
+                    }
+
+                    if (argumentInput.isBlank()) {
+                        System.out.println("Argument cannot be empty.");
+                        break;
+                    }
+
+                    config.getCustomJvmArguments().add(argumentInput);
+                    configService.save(config);
+
+                    System.out.println("JVM argument added successfully.");
+
+                    break;
+
                 case "0":
                     return false;
 
@@ -415,6 +527,20 @@ public class ElipseApplication {
 
             List<String> jvmArguments = argumentsBuilder.buildJvmArguments(versionDetails, gameDirectory, classpath);
 
+            for (String argument : config.getCustomJvmArguments()) {
+
+                if (argument == null || argument.isBlank()) {
+                    continue;
+                }
+
+                if (argument.equals("-cp") || argument.equals("-classpath") || argument.equals("--class-path") || argument.startsWith("-Xms") || argument.startsWith("-Xmx") || argument.startsWith("-Djava.library.path=")) {
+
+                    throw new IOException("Custom JVM argument conflicts with launcher-managed arguments: " + argument);
+                }
+
+                jvmArguments.add(argument);
+            }
+
             List<String> gameArguments = argumentsBuilder.build(authenticationResult, versionDetails, gameDirectory, gameDirectory.resolve("assets"));
 
             System.out.println("Minecraft game arguments:");
@@ -447,7 +573,7 @@ public class ElipseApplication {
                 System.out.println("No explicit Java requirement found in version metadata.");
             }
 
-            List<String> command = launchService.buildCommand(config.getJavaPath(), classpath, gameDirectory, versionId, config.getRamAllocation(), mainClass, jvmArguments, gameArguments);
+            List<String> command = launchService.buildCommand(config.getJavaPath(), classpath, gameDirectory, versionId,config.getRamMinimum(), config.getRamAllocation(), mainClass, jvmArguments, gameArguments);
 
 
             // Print launch command
