@@ -208,8 +208,8 @@ public class AssetDownloader {
 
             Files.createDirectories(destination.getParent());
 
-            if (!Files.exists(destination)) {
-                Files.copy(source, destination);
+            if (!Files.exists(destination) || !calculateSha1(destination).equalsIgnoreCase(hash)) {
+                Files.copy(source, destination, StandardCopyOption.REPLACE_EXISTING);
             }
         }
     }
