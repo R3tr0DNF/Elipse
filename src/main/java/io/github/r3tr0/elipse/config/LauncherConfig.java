@@ -19,11 +19,12 @@ public class LauncherConfig {
 
         this.profiles = new ArrayList<>();
 
-        PlayerProfile defaultProfile = new PlayerProfile("R3tr0");
+        PlayerProfile defaultProfile = new PlayerProfile("Player");
 
         this.profiles.add(defaultProfile);
         this.activeProfileId = defaultProfile.getId();
     }
+
     public int getRamAllocation() {
         return ramAllocation;
     }
