@@ -74,6 +74,13 @@ public class MinecraftInstallationService {
 
         JsonNode details = versionService.getVersionDetails(selectedVersion);
 
+        JsonNode assetIndex = details.get("assetIndex");
+
+        if (assetIndex == null || !assetIndex.isObject() || !assetIndex.hasNonNull("id") || !assetIndex.hasNonNull("url")) {
+
+            throw new IOException("Minecraft version " + selectedVersion.getId() + " uses an unsupported legacy asset format. " + "Elipse requires a valid assetIndex with an ID and URL.");
+        }
+
         Path gameDirectory = gameDirectoryService.initialize();
 
         Path versionDirectory = gameDirectory.resolve("versions").resolve(selectedVersion.getId());

@@ -24,9 +24,9 @@ public class AssetDownloader {
     public void downloadAssets(JsonNode versionDetails, Path gameDirectory) throws IOException, InterruptedException {
         JsonNode assetIndex = versionDetails.get("assetIndex");
 
-        if (assetIndex == null || assetIndex.get("id") == null) {
+        if (assetIndex == null || assetIndex.get("id") == null || !assetIndex.hasNonNull("url")) {
             throw new IOException(
-                    "Version metadata does not contain a valid assetIndex."
+                    "This Minecraft version uses a legacy asset format " + "that Elipse does not currently support. " + "Asset installation requires a valid assetIndex " + "with an ID and download URL."
             );
         }
 

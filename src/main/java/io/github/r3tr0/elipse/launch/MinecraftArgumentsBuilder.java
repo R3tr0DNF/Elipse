@@ -136,7 +136,7 @@ public class MinecraftArgumentsBuilder {
 
                 value = value.replace("${version_name}", versionDetails.path("id").asText());
 
-                value = value = value.replace("${version_type}", versionDetails.path("type").asText("release"));
+                value = value.replace("${version_type}", versionDetails.path("type").asText("release"));
 
                 value = value.replace("${launcher_name}", "Elipse");
 
