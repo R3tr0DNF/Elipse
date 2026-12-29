@@ -3,6 +3,9 @@ package io.github.r3tr0.elipse.launch;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import io.github.r3tr0.elipse.rules.RuleEvaluator;
+
+import java.util.Map;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -27,6 +30,10 @@ public class ClasspathBuilder {
 
             JsonNode library = libraries.get(i);
 
+            if (!RuleEvaluator.isAllowed(library.get("rules"), Map.of())){
+                continue;
+            }
+
             JsonNode downloads = library.get("downloads");
             String libraryPath;
 
@@ -36,7 +43,13 @@ public class ClasspathBuilder {
                 libraryPath = getLegacyLibraryPath(library.get("name").asText());
             }
 
-            Path libraryFile = gameDirectory.resolve("libraries").resolve(libraryPath);
+            Path librariesDirectory = gameDirectory.resolve("libraries").toAbsolutePath().normalize();
+
+            Path libraryFile = librariesDirectory.resolve(libraryPath).normalize();
+
+            if (!libraryFile.startsWith(librariesDirectory)) {
+                throw new IOException("Unsafe library classpath path: " + libraryPath);
+            }
 
             classpathEntries.add(libraryFile.toAbsolutePath().toString());
         }
@@ -58,9 +71,17 @@ public class ClasspathBuilder {
 
         String[] parts = libraryName.split(":");
 
+        if (parts.length < 3 || parts.length > 4) {
+            throw new IllegalArgumentException("Invalid legacy library coordinates: " + libraryName);
+        }
+
         String group = parts[0];
         String artifact = parts[1];
         String version = parts[2];
+
+        if (group.isBlank() || artifact.isBlank() || version.isBlank()) {
+            throw new IllegalArgumentException("Incomplete legacy library coordinates: " + libraryName);
+        }
 
         String classifier = parts.length > 3 ? "-" + parts[3] : "";
 
