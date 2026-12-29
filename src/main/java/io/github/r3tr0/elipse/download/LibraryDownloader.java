@@ -3,6 +3,9 @@ package io.github.r3tr0.elipse.download;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import io.github.r3tr0.elipse.rules.RuleEvaluator;
+
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -18,19 +21,19 @@ import java.util.HexFormat;
 import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import java.util.Map;
 
 public class LibraryDownloader {
 
     private final HttpClient httpClient = HttpClient.newHttpClient();
+
 
     public void downloadLibraries(JsonNode versionDetails, Path gameDirectory) throws IOException, InterruptedException {
 
         JsonNode libraries = versionDetails.get("libraries");
 
         if (libraries == null || !libraries.isArray()) {
-            throw new IOException(
-                    "Version metadata does not contain libraries"
-            );
+            throw new IOException("Version metadata does not contain libraries");
         }
 
         Path librariesDirectory = gameDirectory.resolve("libraries");
@@ -58,15 +61,21 @@ public class LibraryDownloader {
             // Download the normal Java artifact, if present.
             JsonNode artifact = library.path("downloads").path("artifact");
 
+            boolean wasDownloaded = false;
+
             if (!artifact.isMissingNode()) {
 
-                boolean wasDownloaded = downloadArtifact(artifact, librariesDirectory);
+                wasDownloaded = downloadArtifact(artifact, librariesDirectory);
 
-                if (wasDownloaded) {
-                    downloaded++;
-                } else {
-                    reused++;
-                }
+            } else if (library.has("name")) {
+
+                wasDownloaded = downloadLegacyLibrary(library, librariesDirectory);
+            }
+
+            if (wasDownloaded) {
+                downloaded++;
+            } else if (!artifact.isMissingNode() || library.has("name")) {
+                reused++;
             }
 
             // Select the native classifier for the current OS.
@@ -92,28 +101,32 @@ public class LibraryDownloader {
 
             JsonNode nativeArtifact = classifiers.get(classifier);
 
-            if (nativeArtifact == null || nativeArtifact.isMissingNode()) {
+            Path nativeJar;
 
-                System.out.println(
-                        "Native classifier not found: " + classifier
-                );
+            if (nativeArtifact != null && !nativeArtifact.isMissingNode()) {
 
-                continue;
-            }
+                boolean nativeWasDownloaded = downloadArtifact(nativeArtifact, librariesDirectory);
 
-            boolean nativeWasDownloaded = downloadArtifact(nativeArtifact, librariesDirectory);
+                if (nativeWasDownloaded) {
+                    nativesDownloaded++;
+                }
 
-            if (nativeWasDownloaded) {
+                String nativeRelativePath = nativeArtifact.path("path").asText();
+
+                if (nativeRelativePath.isBlank()) {
+                    throw new IOException("Native artifact has no path: " + classifier);
+                }
+
+                nativeJar = librariesDirectory.resolve(nativeRelativePath);
+
+            } else {
+
+                System.out.println("Using legacy native classifier: " + classifier);
+
+                nativeJar = downloadLegacyNative(library, classifier, librariesDirectory);
+
                 nativesDownloaded++;
             }
-
-            String nativeRelativePath = nativeArtifact.path("path").asText();
-
-            if (nativeRelativePath.isBlank()) {
-                throw new IOException("Native artifact has no path: " + classifier);
-            }
-
-            Path nativeJar = librariesDirectory.resolve(nativeRelativePath);
 
             if (!Files.exists(nativeJar)) {
                 throw new IOException("Native JAR was not downloaded: " + nativeJar);
@@ -131,6 +144,118 @@ public class LibraryDownloader {
         System.out.println("Natives directory: " + nativesDirectory);
     }
 
+
+    private boolean downloadLegacyLibrary(JsonNode library, Path librariesDirectory) throws IOException, InterruptedException {
+
+        String libraryName = library.path("name").asText();
+
+        if (libraryName.isBlank()){
+            return false;
+        }
+
+        String extension = "jar";
+
+        if (libraryName.contains("@")) {
+            String[] parts = libraryName.split("@", 2);
+            libraryName = parts[0];
+            extension = parts[1];
+        }
+
+        String[] parts = libraryName.split(":");
+
+        if (parts.length < 3 || parts.length > 4) {
+            throw new IOException("Invalid legacy library coordinates: " + libraryName);
+        }
+
+        String group = parts[0];
+        String artifact = parts[1];
+        String version = parts[2];
+
+        String classifier = parts.length == 4 ? "-" + parts[3] : "";
+
+        String groupPath = group.replace(".", "/");
+
+        String relativePath = groupPath + "/" + artifact + "/" + version + "/" +artifact + "-" + version + classifier + "." + extension;
+
+        String repository = library.path("url").asText("https://libraries.minecraft.net/");
+
+        if (!repository.endsWith("/")) {
+            repository += "/";
+        }
+
+        String downloadUrl = repository + relativePath;
+
+        return downloadLegacyArtifact(relativePath, downloadUrl, librariesDirectory);
+    }
+
+    private boolean downloadLegacyArtifact(String relativePath, String downloadUrl, Path librariesDirectory) throws IOException, InterruptedException {
+        Path libraryFile = resolveSafePath(librariesDirectory, relativePath);
+
+        Files.createDirectories(libraryFile.getParent());
+
+        if (Files.exists(libraryFile)) {
+            return false;
+        }
+
+        Path temporaryFile =  libraryFile.resolveSibling(libraryFile.getFileName() + ".download");
+
+        HttpRequest request = HttpRequest.newBuilder().uri(URI.create(downloadUrl)).GET().build();
+
+        HttpResponse<Path> response = httpClient.send(request, HttpResponse.BodyHandlers.ofFile(temporaryFile));
+
+        if (response.statusCode() != 200){
+
+            Files.deleteIfExists(temporaryFile);
+
+            throw new IOException("Failed to download legacy library: " + relativePath + " HTTP status: " + response.statusCode());
+        }
+
+        Files.move(temporaryFile, libraryFile, StandardCopyOption.REPLACE_EXISTING);
+
+        System.out.println("Download legacy library: " + relativePath);
+
+        return true;
+    }
+
+    private Path downloadLegacyNative(JsonNode library, String classifier, Path librariesDirectory) throws IOException, InterruptedException {
+
+        String libraryName = library.path("name").asText();
+
+        if (libraryName.isBlank()) {
+            throw new IOException("Legacy native library has no name.");
+        }
+
+
+        String[] parts = libraryName.split("@", 2);
+        String extension = parts.length == 2 ? parts[1] : "jar";
+
+        String[] coordinates = parts[0].split(":");
+
+        if (coordinates.length < 3 || coordinates.length > 4) {
+            throw new IOException("Invalid legacy native coordinates: " + libraryName);
+        }
+
+        String group = coordinates[0];
+        String artifact = coordinates[1];
+        String version = coordinates[2];
+
+        String groupPath = group.replace(".", "/");
+
+        String relativePath = groupPath + "/" + artifact + "/" + version + "/" + artifact + "-" + version + "-" + classifier + "." + extension;
+
+        String repository = library.path("url").asText("https://libraries.minecraft.net/");
+
+        if (!repository.endsWith("/")) {
+            repository += "/";
+        }
+
+        String downloadUrl = repository + relativePath;
+
+        downloadLegacyArtifact(relativePath, downloadUrl, librariesDirectory);
+
+        return librariesDirectory.resolve(relativePath);
+    }
+
     private boolean downloadArtifact(JsonNode artifact, Path librariesDirectory) throws IOException, InterruptedException {
 
         String relativePath = artifact.path("path").asText();
@@ -141,7 +266,7 @@ public class LibraryDownloader {
             return false;
         }
 
-        Path libraryFile = librariesDirectory.resolve(relativePath);
+        Path libraryFile = resolveSafePath(librariesDirectory, relativePath);
 
         Files.createDirectories(libraryFile.getParent());
 
@@ -247,70 +372,10 @@ public class LibraryDownloader {
     }
 
     private boolean isLibraryAllowed(JsonNode library) {
-
-        JsonNode rules = library.get("rules");
-
-        if (rules == null || !rules.isArray()) {
-            return true;
-        }
-
-        // Mojang's rules are evaluated in order.
-        // Each matching rule overwrites the previous decision.
-        boolean allowed = false;
-
-        String currentOs = getCurrentOs();
-        String currentArch = System.getProperty("os.arch").toLowerCase(Locale.ROOT);
-
-        String osVersion = System.getProperty("os.version");
-
-        for (int i = 0; i < rules.size(); i++) {
-
-            JsonNode rule = rules.get(i);
-
-            String action = rule.path("action").asText();
-
-            JsonNode osRule = rule.get("os");
-
-            boolean matches = true;
-
-            if (osRule != null) {
-
-                String ruleOs = osRule.path("name").asText();
-
-                if (!ruleOs.isBlank() && !ruleOs.equals(currentOs)) {
-                    matches = false;
-                }
-
-                String ruleArch = osRule.path("arch").asText();
-
-                if (!ruleArch.isBlank() && !ruleArch.equals(currentArch)) {
-                    matches = false;
-                }
-
-                String versionRegex = osRule.path("version").asText();
-
-                if (!versionRegex.isBlank()) {
-
-                    if (!osVersion.matches(versionRegex)) {
-                        matches = false;
-                    }
-                }
-            }
-
-            // Features may be required by some metadata.
-            // Elipse currently does not enable optional launcher features.
-            JsonNode features = rule.get("features");
-
-            if (features != null && features.size() > 0) {
-                matches = false;
-            }
-
-            if (matches) {
-                allowed = action.equals("allow");
-            }
-        }
-
-        return allowed;
+        return RuleEvaluator.isAllowed(
+                library.get("rules"),
+                Map.of()
+        );
     }
 
     private String getCurrentOs() {
@@ -362,5 +427,16 @@ public class LibraryDownloader {
 
             throw new IllegalStateException("SHA-1 is not available", e);
         }
+    }
+
+    private Path resolveSafePath(Path baseDirectory, String relativePath) throws IOException {
+        Path normalizedBase = baseDirectory.toAbsolutePath().normalize();
+        Path resolvedPath = normalizedBase.resolve(relativePath).normalize();
+
+        if (!resolvedPath.startsWith(normalizedBase)) {
+            throw new IOException("Unsafe library path: " + relativePath);
+        }
+
+        return resolvedPath;
     }
 }

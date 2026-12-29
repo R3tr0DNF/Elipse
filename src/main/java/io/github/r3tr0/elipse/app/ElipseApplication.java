@@ -323,6 +323,8 @@ public class ElipseApplication {
             // Build Minecraft game arguments
             MinecraftArgumentsBuilder argumentsBuilder = new MinecraftArgumentsBuilder();
 
+            List<String> jvmArguments = argumentsBuilder.buildJvmArguments(versionDetails, gameDirectory, classpath);
+
             List<String> gameArguments = argumentsBuilder.build(authenticationResult, versionDetails, gameDirectory, gameDirectory.resolve("assets"));
 
             System.out.println("Minecraft game arguments:");
@@ -334,7 +336,7 @@ public class ElipseApplication {
 
             MinecraftLaunchService launchService = new MinecraftLaunchService();
 
-            List<String> command = launchService.buildCommand(classpath, gameDirectory, versionId, config.getRamAllocation(), mainClass, gameArguments);
+            List<String> command = launchService.buildCommand(classpath, gameDirectory, versionId, config.getRamAllocation(), mainClass, jvmArguments, gameArguments);
 
             // Print launch command
             launchService.printCommand(command);

@@ -21,14 +21,32 @@ public class MinecraftDownloader {
     private final HttpClient httpClient = HttpClient.newHttpClient();
 
     public Path downloadClient(JsonNode versionDetails, Path gameDirectory) throws IOException, InterruptedException{
-        String versionId = versionDetails.get("id").asText();
 
-        JsonNode clientInfo = versionDetails.get("downloads").get("client");
+        String versionId = versionDetails.path("id").asText();
 
-        String downloadUrl = clientInfo.get("url").asText();
-        String expectedSha1 = clientInfo.get("sha1").asText();
+        JsonNode clientInfo = versionDetails.path("downloads").path("client");
 
-        Path versionDirectory = gameDirectory.resolve("versions").resolve(versionId);
+        if (clientInfo.isMissingNode()){
+            clientInfo = versionDetails.path("mainJar").path("downloads").path("artifact");
+        }
+
+        if (clientInfo.isMissingNode() || !clientInfo.has("url")) {
+            throw new IOException(
+                    "Version metadata does not contain a valid client download URL."
+            );
+        }
+
+        String downloadUrl = clientInfo.path("url").asText();
+
+        String expectedSha1 = clientInfo.has("sha1") ? clientInfo.path("sha1").asText() : null;
+
+        Path versionsDirectory = gameDirectory.resolve("versions").toAbsolutePath().normalize();
+
+        Path versionDirectory = versionsDirectory.resolve(versionId).normalize();
+
+        if (!versionDirectory.startsWith(versionsDirectory)) {
+            throw new IOException("Invalid Minecraft version ID: " + versionId);
+        }
 
         Files.createDirectories(versionDirectory);
 
@@ -38,7 +56,7 @@ public class MinecraftDownloader {
         if (Files.exists(clientJar)){
             String existingSha1 = calculateSha1(clientJar);
 
-            if (existingSha1.equalsIgnoreCase(expectedSha1)){
+            if (expectedSha1 == null || existingSha1.equalsIgnoreCase(expectedSha1)){
                 System.out.println("Minecraft client already downloaded.");
                 return clientJar;
             }
@@ -56,13 +74,16 @@ public class MinecraftDownloader {
             throw new IOException("Failed to download Minecraft client. Http status: " + response.statusCode());
         }
 
-        String downloadedSha1 = calculateSha1(temporaryFile);
+        if(expectedSha1 != null){
 
-        if(!downloadedSha1.equalsIgnoreCase(expectedSha1)){
-            Files.deleteIfExists(temporaryFile);
+               String downloadedSha1 = calculateSha1(temporaryFile);
 
-            throw new IOException("Minecraft client SHA-1 verification failed");
-        }
+               if(!downloadedSha1.equalsIgnoreCase(expectedSha1)){
+                   Files.deleteIfExists(temporaryFile);
+
+                   throw new IOException("Minecraft client SHA-1 verification failed");
+               }
+         }
 
         Files.move(temporaryFile, clientJar, StandardCopyOption.REPLACE_EXISTING);
 

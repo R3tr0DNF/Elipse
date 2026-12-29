@@ -2,6 +2,7 @@ package io.github.r3tr0.elipse.launch;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import io.github.r3tr0.elipse.auth.AuthenticationResult;
+import io.github.r3tr0.elipse.rules.RuleEvaluator;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -34,7 +35,7 @@ public class MinecraftArgumentsBuilder {
                 .replace("${version_name}", versionDetails.get("id").asText())
                 .replace("${game_directory}", gameDirectory.toAbsolutePath().toString())
                 .replace("${assets_root}", assetsDirectory.toAbsolutePath().toString())
-                .replace("${assets_index_name}", versionDetails.get("assetIndex").get("id").asText())
+                .replace("${assets_index_name}", getAssetIndexName(versionDetails))
                 .replace("${auth_uuid}", authentication.getUuid().toString())
                 .replace("${auth_access_token}", authentication.getAccessToken())
                 .replace("${user_type}", authentication.getUserType())
@@ -45,9 +46,13 @@ public class MinecraftArgumentsBuilder {
 
         String minecraftArguments = versionDetails.get("minecraftArguments").asText();
 
-        String resolvedArguments = replaceVariables(minecraftArguments, authentication, versionDetails, gameDirectory, assetsDirectory);
+        List<String> arguments = splitArguments(minecraftArguments);
 
-        return splitArguments(resolvedArguments);
+        for (int i = 0; i < arguments.size(); i++) {
+            arguments.set(i, replaceVariables(arguments.get(i), authentication, versionDetails, gameDirectory, assetsDirectory));
+        }
+
+        return arguments;
     }
 
     private List<String> buildModernArguments(AuthenticationResult authentication, JsonNode versionDetails, Path gameDirectory, Path assetsDirectory) {
@@ -103,72 +108,74 @@ public class MinecraftArgumentsBuilder {
 
     }
 
+    public List<String> buildJvmArguments(JsonNode versionDetails, Path gameDirectory, String classpath){
 
+        List<String> arguments = new ArrayList<>();
 
-        private boolean isAllowed(JsonNode rules, Map<String, Boolean> features) {
+        JsonNode jvmArguments = versionDetails.path("arguments").path("jvm");
 
-        if (rules == null || !rules.isArray()){
-            return true;
+        if (!jvmArguments.isArray()) {
+            return arguments;
         }
 
-        boolean allowed = false;
+        Path nativesDirectory = gameDirectory.resolve("versions").resolve(versionDetails.path("id").asText()).resolve("natives");
 
-        String currentOs = getCurrentOs();
-        String currentArch = normalizeArch(System.getProperty("os.arch"));
-        String osVersion = System.getProperty("os.version");
+        for (JsonNode argument : jvmArguments) {
 
-        for (JsonNode rule : rules) {
-            String action = rule.path("action").asText();
-            JsonNode osRule = rule.get("os");
+            if (argument.isTextual()) {
 
-            boolean matches = true;
+                String value = argument.asText();
 
-            if (osRule != null) {
-                String ruleOs = osRule.path("name").asText();
+                value = value.replace("${classpath}", classpath);
 
-                if (!ruleOs.isBlank() && !ruleOs.equals(currentOs)) {
-                    matches = false;
-                }
+                value = value.replace("${natives_directory}",  nativesDirectory.toAbsolutePath().toString());
 
-                String ruleArch = osRule.path("arch").asText();
+                value = value.replace("${library_directory}", gameDirectory.resolve("libraries").toAbsolutePath().toString());
 
-                if (!ruleArch.isBlank() && !normalizeArch(ruleArch).equals(currentArch)) {
-                    matches = false;
-                }
+                value = value.replace("${classpath_separator}", System.getProperty("path.separator"));
 
-                String versionRegex = osRule.path("version").asText();
+                value = value.replace("${version_name}", versionDetails.path("id").asText());
 
-                if (!versionRegex.isBlank()
-                        && !osVersion.matches(versionRegex)) {
-                    matches = false;
-                }
+                value = value = value.replace("${version_type}", versionDetails.path("type").asText("release"));
+
+                value = value.replace("${launcher_name}", "Elipse");
+
+                value = value.replace("${launcher_version}", "0.2.0");
+
+                arguments.add(value);
+                continue;
             }
 
-            JsonNode ruleFeatures = rule.get("features");
+            if (argument.isObject()) {
+                if (!isAllowed(argument.get("rules"), Map.of())) {
+                    continue;
+                }
 
-            if (ruleFeatures != null) {
-                var featureNames = ruleFeatures.fieldNames();
+                JsonNode value = argument.get("value");
 
-                while (featureNames.hasNext()) {
-                    String featureName = featureNames.next();
+                if (value == null){
+                    continue;
+                }
 
-                    boolean requiredValue = ruleFeatures.get(featureName).asBoolean();
-
-                    boolean actualValue = features.getOrDefault(featureName, false);
-
-                    if (requiredValue != actualValue) {
-                        matches = false;
-                        break;
+                if (value.isTextual()){
+                    arguments.add(value.asText());
+                } else if (value.isArray()){
+                    for (JsonNode item : value) {
+                        if (item.isTextual()) {
+                            arguments.add(item.asText());
+                        }
                     }
                 }
             }
-
-            if (matches) {
-                allowed = action.equals("allow");
-            }
         }
 
-        return allowed;
+        return filterManagedArguments(arguments);
+
+    }
+
+    private boolean isAllowed(JsonNode rules, Map<String, Boolean> features) {
+
+        return RuleEvaluator.isAllowed(rules, features);
     }
 
     private String getCurrentOs(){
@@ -247,7 +254,43 @@ public class MinecraftArgumentsBuilder {
         return result;
     }
 
+    private List<String> filterManagedArguments(List<String> arguments) {
 
+        List<String> filtered = new ArrayList<>();
+
+        for (int i = 0; i < arguments.size(); i++){
+
+            String argument = arguments.get(i);
+
+            if (argument.equals("-cp") || argument.equals("-classpath") || argument.equals("--class-path")) {
+                i++;
+                continue;
+            }
+
+            if (argument.startsWith("-Djava.library.path=")) {
+                continue;
+            }
+
+            if (argument.startsWith("-Xmx")) {
+                continue;
+            }
+
+            filtered.add(argument);
+        }
+
+        return filtered;
+    }
+
+    private String getAssetIndexName(JsonNode versionDetails){
+
+        JsonNode assetIndex = versionDetails.get("assetIndex");
+
+        if (assetIndex != null && assetIndex.has("id")) {
+            return assetIndex.get("id").asText();
+        }
+
+        return versionDetails.path("assets").asText("legacy");
+    }
 
 }
 

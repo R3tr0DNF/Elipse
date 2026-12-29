@@ -28,14 +28,13 @@ public class ClasspathBuilder {
             JsonNode library = libraries.get(i);
 
             JsonNode downloads = library.get("downloads");
+            String libraryPath;
 
-            if (downloads == null || downloads.get("artifact") == null) {
-                continue;
+            if (downloads != null && downloads.get("artifact") != null) {
+                libraryPath = downloads.get("artifact").get("path").asText();
+            } else {
+                libraryPath = getLegacyLibraryPath(library.get("name").asText());
             }
-
-            JsonNode artifact = downloads.get("artifact");
-
-            String libraryPath = artifact.get("path").asText();
 
             Path libraryFile = gameDirectory.resolve("libraries").resolve(libraryPath);
 
@@ -45,5 +44,28 @@ public class ClasspathBuilder {
         String separator = System.getProperty("path.separator");
 
         return String.join(separator, classpathEntries);
+    }
+
+    private String getLegacyLibraryPath(String libraryName) {
+
+        String extension = "jar";
+
+        if (libraryName.contains("@")) {
+            String[] parts = libraryName.split("@", 2);
+            libraryName = parts[0];
+            extension = parts[1];
+        }
+
+        String[] parts = libraryName.split(":");
+
+        String group = parts[0];
+        String artifact = parts[1];
+        String version = parts[2];
+
+        String classifier = parts.length > 3 ? "-" + parts[3] : "";
+
+        String groupPath = group.replace(".", "/");
+
+        return groupPath + "/" + artifact + "/" + version + "/" + artifact + "-" + version + classifier + "." + extension;
     }
 }

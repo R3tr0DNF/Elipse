@@ -24,13 +24,23 @@ public class AssetDownloader {
     public void downloadAssets(JsonNode versionDetails, Path gameDirectory) throws IOException, InterruptedException {
         JsonNode assetIndex = versionDetails.get("assetIndex");
 
-        if (assetIndex == null){
-            throw new IOException("Version metadata does not contain assetIndex.");
+        if (assetIndex == null || assetIndex.get("id") == null) {
+            throw new IOException(
+                    "Version metadata does not contain a valid assetIndex."
+            );
         }
 
         String assetIndexId = assetIndex.get("id").asText();
+
+        if (assetIndex.get("url") == null) {
+            throw new IOException(
+                    "Asset index metadata does not contain a download URL."
+            );
+        }
+
         String assetIndexUrl = assetIndex.get("url").asText();
-        String expectedIndexSha1 = assetIndex.get("sha1").asText();
+
+        String expectedIndexSha1 = assetIndex.has("sha1") ? assetIndex.get("sha1").asText() : null;
 
         Path assetsDirectory = gameDirectory.resolve("assets");
         Path indexesDirectory = assetsDirectory.resolve("indexes");
@@ -86,13 +96,27 @@ public class AssetDownloader {
 
         }
 
+        if (indexJson.path("virtual").asBoolean(false)){
+            createVirtualAssets(objects, objectsDirectory, assetsDirectory, assetIndexId);
+        }
+
+        if (indexJson.path("map_to_resources").asBoolean(false)) {
+            createResourcesDirectory(objects, objectsDirectory, gameDirectory);
+        }
+
         System.out.println("Assets downloaded: " + downloaded);
         System.out.println("Assets reused/skipped: " + skipped);
 
         }
 
     private void downloadFile(String url, Path destination, String expectedSha1) throws IOException, InterruptedException{
+
         if(Files.exists(destination)) {
+
+            if (expectedSha1 == null){
+                return;
+            }
+
             String existingSha1 = calculateSha1(destination);
 
             if(existingSha1.equalsIgnoreCase(expectedSha1)){
@@ -112,12 +136,16 @@ public class AssetDownloader {
             throw new IOException("Failed to download asset: " + url + "HTTP status: " + response.statusCode());
         }
 
-        String downloadedSha1 = calculateSha1(temporaryFile);
+        if (expectedSha1 != null) {
+            String downloadedSha1 = calculateSha1(temporaryFile);
 
-        if(!downloadedSha1.equalsIgnoreCase(expectedSha1)) {
-            Files.deleteIfExists(temporaryFile);
+            if (!downloadedSha1.equalsIgnoreCase(expectedSha1)) {
+                Files.deleteIfExists(temporaryFile);
 
-            throw new IOException("Asset SHA-1 verification failed:" + destination);
+                throw new IOException("Asset SHA-1 verification failed: " + destination);
+
+            }
+
         }
 
         Files.move(temporaryFile , destination, StandardCopyOption.REPLACE_EXISTING);
@@ -139,6 +167,80 @@ public class AssetDownloader {
             return HexFormat.of().formatHex(digest.digest());
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-1 is not avaliable.", e);
+        }
+    }
+
+    private void createVirtualAssets(JsonNode objects, Path objectsDirectory, Path assetsDirectory, String assetIndexId) throws IOException {
+        Path virtualDirectory = assetsDirectory.resolve("virtual").resolve(assetIndexId).normalize();
+
+        Files.createDirectories(virtualDirectory);
+
+        var objectNames = objects.fieldNames();
+
+        while (objectNames.hasNext()){
+            String objectName = objectNames.next();
+
+            JsonNode object = objects.get(objectName);
+            String hash = object.path("hash").asText();
+
+            if (hash.length() < 2) {
+                throw new IOException("Invalid asset hash: " + hash);
+            }
+
+            Path source = objectsDirectory.resolve(hash.substring(0,2)).resolve(hash).normalize();
+
+            Path destination = virtualDirectory.resolve(objectName).normalize();
+
+            if (!destination.startsWith(virtualDirectory)) {
+                throw new IOException("Invalid asset path: " + objectName);
+            }
+
+            if (!Files.exists(source)) {
+                throw new IOException("Asset object does not exist: " + source);
+            }
+
+            Files.createDirectories(destination.getParent());
+
+            if (!Files.exists(destination)) {
+                Files.copy(source, destination);
+            }
+        }
+    }
+
+    private void createResourcesDirectory(JsonNode objects, Path objectsDirectory, Path gameDirectory) throws IOException {
+
+        Path resourcesDirectory = gameDirectory.resolve("resources").normalize();
+        Files.createDirectories(resourcesDirectory);
+
+        var objectNames = objects.fieldNames();
+
+        while (objectNames.hasNext()) {
+            String objectName = objectNames.next();
+
+            JsonNode object = objects.get(objectName);
+            String hash = object.path("hash").asText();
+
+            if (hash.length() < 2) {
+                throw new IOException("Invalid asset hash: " + hash);
+            }
+
+            Path source = objectsDirectory.resolve(hash.substring(0, 2)).resolve(hash).normalize();
+
+            Path destination = resourcesDirectory.resolve(objectName).normalize();
+
+            if (!destination.startsWith(resourcesDirectory)) {
+                throw new IOException("Invalid resource path: " + objectName);
+            }
+
+            if (!Files.exists(source)) {
+                throw new IOException("Asset object does not exist: " + source);
+            }
+
+            Files.createDirectories(destination.getParent());
+
+            if (!Files.exists(destination)) {
+                Files.copy(source, destination);
+            }
         }
     }
 }
