@@ -31,6 +31,7 @@ public class AssetDownloader {
         }
 
         String assetIndexId = assetIndex.get("id").asText();
+        validateAssetIndexId(assetIndexId);
 
         if (assetIndex.get("url") == null) {
             throw new IOException(
@@ -49,7 +50,7 @@ public class AssetDownloader {
         Files.createDirectories(indexesDirectory);
         Files.createDirectories(objectsDirectory);
 
-        Path indexFile = indexesDirectory.resolve(assetIndexId + ".json");
+        Path indexFile = resolveSafePath(indexesDirectory, assetIndexId + ".json");
 
         downloadFile(assetIndexUrl, indexFile, expectedIndexSha1);
 
@@ -71,9 +72,11 @@ public class AssetDownloader {
             JsonNode object = objects.get(objectName);
             String hash = object.get("hash").asText();
 
+            validateAssetHash(hash);
+
             String relativePath = hash.substring(0, 2) + "/" + hash;
 
-            Path objectFile = objectsDirectory.resolve(relativePath);
+            Path objectFile = resolveSafePath(objectsDirectory, relativePath);
 
             String objectUrl = "https://resources.download.minecraft.net/" + relativePath;
 
@@ -171,7 +174,9 @@ public class AssetDownloader {
     }
 
     private void createVirtualAssets(JsonNode objects, Path objectsDirectory, Path assetsDirectory, String assetIndexId) throws IOException {
-        Path virtualDirectory = assetsDirectory.resolve("virtual").resolve(assetIndexId).normalize();
+        Path virtualBaseDirectory = resolveSafePath(assetsDirectory, "virtual");
+
+        Path virtualDirectory = resolveSafePath(virtualBaseDirectory, assetIndexId);
 
         Files.createDirectories(virtualDirectory);
 
@@ -183,13 +188,15 @@ public class AssetDownloader {
             JsonNode object = objects.get(objectName);
             String hash = object.path("hash").asText();
 
+            validateAssetHash(hash);
+
             if (hash.length() < 2) {
                 throw new IOException("Invalid asset hash: " + hash);
             }
 
-            Path source = objectsDirectory.resolve(hash.substring(0,2)).resolve(hash).normalize();
+            Path source = resolveSafePath(objectsDirectory, hash.substring(0, 2) + "/" + hash);
 
-            Path destination = virtualDirectory.resolve(objectName).normalize();
+            Path destination = resolveSafePath(virtualDirectory, objectName);
 
             if (!destination.startsWith(virtualDirectory)) {
                 throw new IOException("Invalid asset path: " + objectName);
@@ -220,17 +227,15 @@ public class AssetDownloader {
             JsonNode object = objects.get(objectName);
             String hash = object.path("hash").asText();
 
+            validateAssetHash(hash);
+
             if (hash.length() < 2) {
                 throw new IOException("Invalid asset hash: " + hash);
             }
 
-            Path source = objectsDirectory.resolve(hash.substring(0, 2)).resolve(hash).normalize();
+            Path source = resolveSafePath(objectsDirectory, hash.substring(0, 2) + "/" + hash);
 
-            Path destination = resourcesDirectory.resolve(objectName).normalize();
-
-            if (!destination.startsWith(resourcesDirectory)) {
-                throw new IOException("Invalid resource path: " + objectName);
-            }
+            Path destination = resolveSafePath(resourcesDirectory, objectName);
 
             if (!Files.exists(source)) {
                 throw new IOException("Asset object does not exist: " + source);
@@ -241,6 +246,33 @@ public class AssetDownloader {
             if (!Files.exists(destination)) {
                 Files.copy(source, destination);
             }
+        }
+    }
+
+    private Path resolveSafePath(Path baseDirectory, String relativePath) throws IOException {
+
+        Path normalizedBase = baseDirectory.toAbsolutePath().normalize();
+        Path resolvedPath = normalizedBase.resolve(relativePath).normalize();
+
+        if (!resolvedPath.startsWith(normalizedBase)) {
+            throw new IOException("Unsafe asset path: " + relativePath);
+        }
+
+        return resolvedPath;
+    }
+
+    private void validateAssetIndexId(String assetIndexId) throws IOException {
+
+        if (assetIndexId == null || !assetIndexId.matches("[a-zA-Z0-9._-]+") || assetIndexId.equals(".") || assetIndexId.equals("..")) {
+
+            throw new IOException("Invalid asset index ID: " + assetIndexId);
+        }
+    }
+
+    private void validateAssetHash(String hash) throws IOException {
+
+        if (hash == null || !hash.matches("[a-fA-F0-9]{40}")) {
+            throw new IOException("Invalid asset SHA-1 hash: " + hash);
         }
     }
 }
