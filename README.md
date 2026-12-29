@@ -1,11 +1,8 @@
-
 # Elipse Launcher
 
 **A lightweight (i guess... xd) Minecraft Java Edition launcher written in Java.**
 
-Elipse is an experimental launcher of Minecraft Java Editionsooo try and give me feedback (this message is for you Dax, Chebas or Renato lol)
-
-
+Elipse is an experimental Minecraft Java Edition launcher. Give it a try and send me your feedback (this message is for you Dax, Chebas or Renato lol).
 
 > [!WARNING]
 > Elipse is currently in **Alpha**. Features, compatibility, and stability are still under development.
@@ -27,15 +24,24 @@ Elipse is an experimental launcher of Minecraft Java Editionsooo try and give me
 - Automatic library and asset downloads
 - Minecraft installation management
 - Persistent launcher configuration
+- Custom Java runtime path configuration
+- Java runtime detection
+- Minimum and maximum RAM allocation configuration
+- Custom JVM arguments
+- Modern and legacy Minecraft launch argument handling
+- Improved support for legacy Minecraft library and asset metadata
+- Download verification and reuse of valid cached files
 - Command-line interface (CLI)
-- Windows and Linux (for you dax) support planned
+- Windows and Linux support
 
 ## Requirements
 
-- Java Runtime Environment (JRE) or Java Development Kit (JDK)
-- Java 25 for running the launcher itself (termurin ver https://adoptium.net/es/temurin/releases, this should work i guess )
+- Java 25 to run Elipse itself
+- A compatible Java runtime for the Minecraft version you want to launch
 - Internet connection for downloading Minecraft files
+- [Eclipse Temurin](https://adoptium.net/es/temurin/releases/) is a recommended Java distribution
 
+**Note:** Minecraft versions may require different Java versions. Elipse allows you to configure the Java executable used to launch the game.
 
 ## Installation
 
@@ -56,44 +62,53 @@ Download the latest release from the [GitHub Releases](https://github.com/R3tr0D
 4. Run:
 
 ```bash
+chmod +x bin/Elipse
 ./bin/Elipse
 ```
-Make sure Java 25 is installed, if you had other version of java install java 25 (sudo dnf install java-25-openjdk) and run this command.
 
-Run Elipse from the extracted distribution directory:
+Make sure Java 25 is installed. On Fedora, you can install it with:
+
+```bash
+sudo dnf install java-25-openjdk
+```
+
+If you have multiple Java versions installed and need to explicitly run Elipse with Java 25, use:
 
 ```bash
 JAVA_HOME=/usr/lib/jvm/java-25-openjdk PATH=/usr/lib/jvm/java-25-openjdk/bin:$PATH ./bin/Elipse
 ```
 
-
 ## Project Status
 
 Elipse is currently under active development, i hope lol.
 
-### Alpha 0.1.0
+### Alpha 0.2.0
 
-- Core launcher functionality
-- Offline profile management
-- Minecraft installation and launching
-- CLI-based interaction
+- Configurable Java runtime path
+- Java runtime detection
+- Minimum and maximum RAM allocation settings
+- Custom JVM arguments management
+- Improved handling of modern and legacy Minecraft launch arguments
+- Better compatibility with legacy library metadata and asset layouts
+- Improved download verification, caching, and recovery
+- Safer file path handling during downloads
+- Improved Java version requirement checking
+
 
 ## What i want to do
 
 - Graphical user interface
-- Java runtime management
 - Microsoft account authentication
 - Improved Minecraft version compatibility
 - Mod and installation management
-- Cross-platform testing
+- Per-installation game directories
+- More extensive cross-platform testing
 
 ## Disclaimer
 
 Elipse is an independent Minecraft launcher and is not affiliated with, endorsed by, or associated with Mojang Studios or Microsoft.
 
 Minecraft is a trademark of Mojang Studios.
-
-
 
 ## License
 
