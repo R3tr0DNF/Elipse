@@ -1,5 +1,6 @@
 package io.github.r3tr0.elipse.config;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.github.r3tr0.elipse.profile.PlayerProfile;
 
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ public class LauncherConfig {
 
     private List<PlayerProfile> profiles;
     private String activeProfileId;
+    private boolean onboarded;
 
     public LauncherConfig() {
         this.ramAllocation = 4096;
@@ -31,6 +33,7 @@ public class LauncherConfig {
 
         this.profiles.add(defaultProfile);
         this.activeProfileId = defaultProfile.getId();
+        this.onboarded = false;
     }
 
     public int getRamAllocation() {
@@ -89,6 +92,15 @@ public class LauncherConfig {
         this.activeProfileId = activeProfileId;
     }
 
+    public boolean isOnboarded() {
+        return onboarded;
+    }
+
+    public void setOnboarded(boolean onboarded) {
+        this.onboarded = onboarded;
+    }
+
+    @JsonIgnore
     public PlayerProfile getActiveProfile() {
         if (profiles == null || profiles.isEmpty()) {
             profiles = new ArrayList<>();

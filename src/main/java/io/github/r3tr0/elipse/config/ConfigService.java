@@ -1,8 +1,8 @@
 package io.github.r3tr0.elipse.config;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
 import io.github.r3tr0.elipse.profile.PlayerProfile;
 
 import java.io.IOException;
@@ -12,7 +12,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ConfigService {
-    private final ObjectMapper mapper = new ObjectMapper();
+    /** Legacy profile key renamed to "avatarFileName"; read once and rewritten on load. */
+    private static final String LEGACY_AVATAR_FIELD = "skinFileName";
+
+    private final ObjectMapper mapper = new ObjectMapper()
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
     private final Path configFile;
 
     public ConfigService() {
@@ -21,13 +25,28 @@ public class ConfigService {
 
     public LauncherConfig load() throws IOException {
         if (Files.exists(configFile)) {
-            JsonNode oldConfig = mapper.readTree(configFile.toFile());
+            JsonNode stored = mapper.readTree(configFile.toFile());
 
-            if (oldConfig.has("profile") || oldConfig.has("activeProfile")) {
-                return migrateOldConfig(oldConfig);
+            boolean legacySchema = !stored.has("profiles")
+                    && (stored.has("profile") || stored.has("activeProfile"));
+            if (legacySchema) {
+                return migrateOldConfig(stored);
             }
 
-            return mapper.treeToValue(oldConfig, LauncherConfig.class);
+            LauncherConfig config = mapper.treeToValue(stored, LauncherConfig.class);
+            normalize(config);
+            boolean needsSave = false;
+            if (!stored.has("onboarded")) {
+                config.setOnboarded(!isFreshInstall(config));
+                needsSave = true;
+            }
+            if (hasLegacyAvatarField(stored)) {
+                needsSave = true;
+            }
+            if (needsSave) {
+                save(config);
+            }
+            return config;
         }
 
         LauncherConfig config = new LauncherConfig();
@@ -35,11 +54,59 @@ public class ConfigService {
         return config;
     }
 
+    private static void normalize(LauncherConfig config) {
+        if (config.getCustomJvmArguments() == null) {
+            config.setCustomJvmArguments(new ArrayList<>());
+        }
+        if (config.getProfiles() == null) {
+            config.setProfiles(new ArrayList<>());
+        }
+        if (config.getProfiles().isEmpty()) {
+            PlayerProfile defaultProfile = new PlayerProfile("Player");
+            config.getProfiles().add(defaultProfile);
+            config.setActiveProfileId(defaultProfile.getId());
+        }
+    }
+
+    private static boolean isFreshInstall(LauncherConfig config) {
+        List<PlayerProfile> profiles = config.getProfiles();
+        if (profiles == null || profiles.isEmpty()) {
+            return true;
+        }
+        return profiles.size() == 1 && profiles.get(0).isDefaultPlaceholder();
+    }
+
+    private static boolean hasLegacyAvatarField(JsonNode stored) {
+        JsonNode profiles = stored.get("profiles");
+        if (profiles == null || !profiles.isArray()) {
+            return false;
+        }
+        for (JsonNode profile : profiles) {
+            if (profile.has(LEGACY_AVATAR_FIELD)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private LauncherConfig migrateOldConfig(JsonNode oldConfig) throws IOException {
         LauncherConfig config = new LauncherConfig();
 
         if (oldConfig.has("ramAllocation")) config.setRamAllocation(oldConfig.get("ramAllocation").asInt());
+        if (oldConfig.has("ramMinimum")) config.setRamMinimum(oldConfig.get("ramMinimum").asInt());
         if (oldConfig.has("minecraftVersion")) config.setMinecraftVersion(oldConfig.get("minecraftVersion").asText());
+        if (oldConfig.has("javaPath") && oldConfig.get("javaPath").isTextual()) {
+            config.setJavaPath(oldConfig.get("javaPath").asText());
+        }
+        if (oldConfig.has("customJvmArguments") && oldConfig.get("customJvmArguments").isArray()) {
+            List<String> arguments = new ArrayList<>();
+            for (JsonNode argument : oldConfig.get("customJvmArguments")) {
+                if (argument.isTextual()) {
+                    arguments.add(argument.asText());
+                }
+            }
+            config.setCustomJvmArguments(arguments);
+        }
 
         List<PlayerProfile> profiles = new ArrayList<>();
 
@@ -81,11 +148,27 @@ public class ConfigService {
             }
         }
 
+        if (oldConfig.has("activeProfileId") && oldConfig.get("activeProfileId").isTextual()) {
+            String storedId = oldConfig.get("activeProfileId").asText();
+            for (PlayerProfile profile : profiles) {
+                if (profile.getId().equals(storedId)) {
+                    activeProfileId = profile.getId();
+                    break;
+                }
+            }
+        }
+
         if (activeProfileId == null && !profiles.isEmpty()) {
             activeProfileId = profiles.get(0).getId();
         }
 
         config.setActiveProfileId(activeProfileId);
+
+        if (oldConfig.has("onboarded") && oldConfig.get("onboarded").isBoolean()) {
+            config.setOnboarded(oldConfig.get("onboarded").asBoolean());
+        } else {
+            config.setOnboarded(!isFreshInstall(config));
+        }
 
         save(config);
 

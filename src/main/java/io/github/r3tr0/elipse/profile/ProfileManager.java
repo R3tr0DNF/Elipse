@@ -73,6 +73,40 @@ public class ProfileManager {
         return config.getActiveProfile();
     }
 
+    /**
+     * Finishes the first-run setup: keeps the chosen username, replaces the untouched default
+     * profile when present, stores the preferred Minecraft version and marks onboarding as done.
+     */
+    public PlayerProfile completeOnboarding(String username, String versionId) throws IOException {
+        String name = username == null ? "" : username.trim();
+        validateUsername(name);
+
+        PlayerProfile placeholder = config.getProfiles().size() == 1
+                && config.getProfiles().get(0).isDefaultPlaceholder()
+                ? config.getProfiles().get(0)
+                : null;
+
+        PlayerProfile profile = findByUsername(name);
+        if (profile == null) {
+            profile = new PlayerProfile(name);
+            if (placeholder != null) {
+                config.getProfiles().set(0, profile);
+            } else {
+                config.getProfiles().add(profile);
+            }
+        } else if (profile == placeholder) {
+            profile.setUsername(name);
+        }
+
+        config.setActiveProfileId(profile.getId());
+        if (versionId != null && !versionId.isBlank()) {
+            config.setMinecraftVersion(versionId.trim());
+        }
+        config.setOnboarded(true);
+        configService.save(config);
+        return profile;
+    }
+
     public void selectProfile(String id) throws IOException {
 
         PlayerProfile profile = findById(id);

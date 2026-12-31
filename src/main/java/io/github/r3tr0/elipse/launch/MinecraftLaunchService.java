@@ -1,9 +1,13 @@
 package io.github.r3tr0.elipse.launch;
 
 import java.io.IOException;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class MinecraftLaunchService {
 
@@ -114,5 +118,30 @@ public class MinecraftLaunchService {
         processBuilder.inheritIO();
 
         return processBuilder.start();
+    }
+
+    public Process launchCaptured(List<String> command, Path gameDirectory, Consumer<String> output) throws IOException {
+        ProcessBuilder processBuilder = new ProcessBuilder(command);
+        processBuilder.directory(gameDirectory.toFile());
+
+        Process process = processBuilder.start();
+        startOutputReader(process.getInputStream(), "[OUT] ", output);
+        startOutputReader(process.getErrorStream(), "[ERR] ", output);
+        return process;
+    }
+
+    private void startOutputReader(java.io.InputStream stream, String prefix, Consumer<String> output) {
+        Thread reader = new Thread(() -> {
+            try (BufferedReader lines = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = lines.readLine()) != null) {
+                    output.accept(prefix + line);
+                }
+            } catch (IOException error) {
+                output.accept(prefix + "No se pudo leer la salida del proceso: " + error.getMessage());
+            }
+        }, "elipse-process-output");
+        reader.setDaemon(true);
+        reader.start();
     }
 }
