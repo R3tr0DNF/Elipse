@@ -19,7 +19,9 @@ Elipse is an experimental Minecraft Java Edition launcher. Give it a try and sen
 
 - Offline player profiles
 - Multiple player profile management
-- Minecraft version selection
+- Local profile avatar customization and automatic Minecraft account avatar detection
+- First-run onboarding with username and initial version selection
+- Minecraft version selection and release/snapshot browser
 - Automatic Minecraft client download
 - Automatic library and asset downloads
 - Minecraft installation management
@@ -31,7 +33,8 @@ Elipse is an experimental Minecraft Java Edition launcher. Give it a try and sen
 - Modern and legacy Minecraft launch argument handling
 - Improved support for legacy Minecraft library and asset metadata
 - Download verification and reuse of valid cached files
-- Command-line interface (CLI)
+- JavaFX desktop interface
+- Command-line interface (CLI, still available)
 - Windows and Linux support
 
 ## Requirements
@@ -42,6 +45,22 @@ Elipse is an experimental Minecraft Java Edition launcher. Give it a try and sen
 - [Eclipse Temurin](https://adoptium.net/es/temurin/releases/) is a recommended Java distribution
 
 **Note:** Minecraft versions may require different Java versions. Elipse allows you to configure the Java executable used to launch the game.
+
+## Run from source
+
+The desktop interface is the default entry point. From the project folder, run:
+
+```powershell
+.\gradlew.bat run
+```
+
+To open the existing command-line interface instead:
+
+```powershell
+.\gradlew.bat run --args="--cli"
+```
+
+The current UI uses the existing offline profile, version manifest, vanilla installer, Java runtime, configuration, and launch services. The Mods screen is informational until a real mod-management backend is added. Profile avatars can be customized with any PNG, JPG, GIF, or BMP image; they are stored locally in Elipse and only affect the launcher UI, not the in-game player skin.
 
 ## Installation
 
@@ -93,11 +112,13 @@ Elipse is currently under active development, i hope lol.
 - Improved download verification, caching, and recovery
 - Safer file path handling during downloads
 - Improved Java version requirement checking
-
+- JavaFX desktop interface connected to the launcher services
+- First-run onboarding with username and initial version selection
+- Local profile avatar customization and automatic Minecraft account avatar detection
+- Minecraft release and snapshot browser
 
 ## What i want to do
 
-- Graphical user interface
 - Microsoft account authentication
 - Improved Minecraft version compatibility
 - Mod and installation management
