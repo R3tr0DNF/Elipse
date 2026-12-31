@@ -1,10 +1,11 @@
 plugins {
     id("java")
     id("application")
+    id("org.openjfx.javafxplugin") version "0.1.0"
 }
 
 group = "org.github.r3tr0"
-version = "0.1.0-alpha"
+version = "0.2.0-alpha"
 
 repositories {
     mavenCentral()
@@ -15,6 +16,11 @@ dependencies {
     testImplementation(platform("org.junit:junit-bom:6.0.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+javafx {
+    version = "25.0.2"
+    modules("javafx.controls", "javafx.media")
 }
 
 application {

@@ -1,0 +1,1556 @@
+/* ==========================================================================
+   Elipse Launcher — dark blue theme with lime green accent (#A3E635)
+   Palette: bg #0A0D14 · surface #131824 · elevated #1D283C · border #2A3750
+   ========================================================================== */
+
+.root {
+    -fx-font-family: "Inter";
+    -fx-font-size: 12px;
+    -fx-text-fill: #E9EDF3;
+    -fx-focus-color: #A3E635;
+    -fx-faint-focus-color: rgba(163, 230, 53, 0.16);
+    -fx-accent: #A3E635;
+    -fx-selection-bar: rgba(163, 230, 53, 0.30);
+    -fx-selection-bar-non-focused: rgba(163, 230, 53, 0.18);
+    /* Semantic palette tokens (dark navy surfaces + lime accent) */
+    -elipse-bg: #0A0D14;
+    -elipse-bg-deep: #070A10;
+    -elipse-header: #0D121C;
+    -elipse-surface: #131824;
+    -elipse-surface-2: #0F1420;
+    -elipse-field: #0D131F;
+    -elipse-elevated: #1D283C;
+    -elipse-avatar-bg: #1E2A3E;
+    -elipse-secondary: #1F2C42;
+    -elipse-secondary-hover: #2A3A54;
+    -elipse-hover: #1C283C;
+    -elipse-row-hover: #141D2E;
+    -elipse-nav-hover: #172133;
+    -elipse-nav-active-start: #17283F;
+    -elipse-nav-active-end: #111E32;
+    -elipse-selected: #13233A;
+    -elipse-selected-2: #1C2B41;
+    -elipse-dialog: #182133;
+    -elipse-badge-bg: #1A2437;
+    -elipse-border-subtle: #1B2536;
+    -elipse-border-soft: #223047;
+    -elipse-border: #2A3750;
+    -elipse-border-strong: #2E3E58;
+    -elipse-border-hover: #3A4F6B;
+    -elipse-border-hover-strong: #3C5271;
+    -elipse-border-panel: #30405A;
+    -elipse-border-selected: #51752E;
+    -elipse-border-selected-strong: #48672F;
+    -elipse-border-selected-soft: #3A5228;
+    -elipse-text: #E9EDF3;
+    -elipse-text-strong: #F2F6FC;
+    -elipse-text-soft: #D7E0EE;
+    -elipse-console-text: #C4D0E2;
+    -elipse-muted: #8891A1;
+    -elipse-muted-strong: #A9B6CC;
+    -elipse-muted-soft: #7E8BA2;
+    -elipse-placeholder: #7E8BA2;
+    -elipse-badge-text: #BCC8DB;
+    -elipse-nav-text: #9CA9BE;
+    -elipse-nav-icon: #98A4B8;
+    -elipse-icon-dim: #7C89A0;
+    -elipse-accent: #A3E635;
+    -elipse-accent-hover: #B5F45C;
+    -elipse-accent-pressed: #8FD32B;
+    -elipse-accent-text: #C8F77F;
+    -elipse-accent-ink: #14210B;
+    -elipse-focus-faint: rgba(163, 230, 53, 0.16);
+    -elipse-accent-selection: rgba(163, 230, 53, 0.28);
+    -elipse-accent-selection-muted: rgba(163, 230, 53, 0.18);
+    -elipse-warning: #FB923C;
+    -elipse-warning-text: #F6C594;
+    -elipse-danger: #F87171;
+    -elipse-danger-strong: #EF4444;
+    -elipse-danger-pressed: #C53030;
+    -elipse-danger-text: #FCA5A5;
+    -elipse-danger-text-strong: #FECACA;
+    -elipse-white: #FFFFFF;
+    -elipse-window-close-hover: #C23B3B;
+    -elipse-scrollbar: #526A8E;
+    -elipse-scrollbar-hover: #6681A8;
+    -elipse-scrollbar-pressed: #7C97BE;
+}
+
+.label {
+    -fx-text-fill: -elipse-text;
+}
+
+.button {
+    -fx-background-insets: 0;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+
+/* --------------------------------------------------------------------------
+   Iconography (SVG paths). Stroke width is set in code so icons stay crisp.
+   -------------------------------------------------------------------------- */
+
+.icon-path {
+    -fx-fill: transparent;
+    -fx-stroke: -elipse-muted;
+}
+.icon-path.ic-tile { -fx-stroke: -elipse-accent; }
+.icon-path.ic-muted { -fx-stroke: -elipse-muted; }
+.icon-path.ic-dim { -fx-stroke: -elipse-icon-dim; }
+.icon-path.ic-text { -fx-stroke: -elipse-text; }
+.icon-path.ic-nav { -fx-stroke: -elipse-nav-icon; }
+.icon-path.ic-link { -fx-stroke: -elipse-accent; }
+.icon-path.ic-on-accent { -fx-stroke: -elipse-accent-ink; }
+.icon-path.ic-success { -fx-stroke: -elipse-accent; }
+.icon-path.ic-danger { -fx-stroke: -elipse-danger; }
+.icon-path.ic-warning { -fx-stroke: -elipse-warning; }
+.icon-path.ic-window { -fx-stroke: -elipse-muted; }
+.icon-path.ic-console { -fx-stroke: -elipse-accent; }
+
+.icon-tile {
+    -fx-background-color: -elipse-elevated;
+    -fx-background-radius: 11;
+    -fx-border-color: -elipse-border-strong;
+    -fx-border-radius: 11;
+    -fx-border-width: 1;
+}
+
+/* Miniaturas de versión con el arte de su update (16:9). */
+.version-thumb {
+    -fx-background-color: -elipse-surface-2;
+    -fx-background-radius: 8;
+    -fx-border-color: -elipse-border-strong;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+}
+.version-thumb-empty {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+.list-card.selected .version-thumb,
+.version-row.selected .version-thumb {
+    -fx-border-color: -elipse-border-selected;
+}
+
+/* --------------------------------------------------------------------------
+   Window shell
+   -------------------------------------------------------------------------- */
+
+.app-root {
+    -fx-background-color: -elipse-bg;
+    -fx-border-color: -elipse-border-subtle;
+    -fx-border-width: 1;
+}
+
+.shell {
+    -fx-background-color: -elipse-bg;
+}
+
+.app-header {
+    -fx-background-color: -elipse-header;
+    -fx-border-color: transparent transparent -elipse-border-subtle transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.windowbar {
+    -fx-background-color: -elipse-bg-deep;
+    -fx-border-color: transparent transparent -elipse-border-subtle transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.window-title {
+    -fx-text-fill: -elipse-muted-strong;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 10.5px;
+}
+.window-edition {
+    -fx-text-fill: -elipse-muted-soft;
+    -fx-font-family: "Inter Bold";
+    -fx-font-size: 8.5px;
+    -fx-padding: 0 0 0 4;
+}
+.window-control {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-min-width: 34px;
+    -fx-pref-width: 34px;
+    -fx-max-width: 34px;
+    -fx-min-height: 24px;
+    -fx-pref-height: 24px;
+    -fx-max-height: 24px;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+}
+.window-control:hover {
+    -fx-background-color: -elipse-hover;
+}
+.window-control:hover .ic-window {
+    -fx-stroke: -elipse-text-strong;
+}
+.window-control:pressed {
+    -fx-background-color: -elipse-border-soft;
+}
+.window-control-close:hover {
+    -fx-background-color: -elipse-window-close-hover;
+}
+.window-control-close:hover .ic-window {
+    -fx-stroke: -elipse-white;
+}
+.window-control-close:pressed {
+    -fx-background-color: -elipse-window-close-hover;
+}
+.window-control:focused,
+.window-control:focus-visible {
+    -fx-border-color: -elipse-accent;
+    -fx-border-radius: 6;
+    -fx-border-width: 1;
+}
+
+.navbar {
+    -fx-background-color: -elipse-header;
+}
+.brand {
+    -fx-padding: 4 8 4 4;
+    -fx-background-radius: 9;
+    -fx-border-color: transparent;
+    -fx-border-radius: 9;
+    -fx-border-width: 1;
+    -fx-cursor: hand;
+}
+.brand:hover {
+    -fx-background-color: -elipse-nav-hover;
+}
+.brand:pressed {
+    -fx-background-color: -elipse-selected;
+}
+.brand:focused,
+.brand:focus-visible {
+    -fx-border-color: -elipse-accent;
+}
+.brand-name {
+    -fx-text-fill: -elipse-text-strong;
+    -fx-font-family: "Inter ExtraBold";
+    -fx-font-size: 19px;
+}
+.nav-item {
+    -fx-background-color: transparent;
+    -fx-background-radius: 9;
+    -fx-border-color: transparent;
+    -fx-border-radius: 9;
+    -fx-border-width: 1;
+    -fx-padding: 8 13 8 12;
+    -fx-cursor: hand;
+}
+.nav-item:hover {
+    -fx-background-color: -elipse-nav-hover;
+}
+.nav-item:pressed {
+    -fx-background-color: -elipse-selected;
+}
+.nav-label {
+    -fx-text-fill: -elipse-nav-text;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 12px;
+}
+.nav-item:hover .nav-label {
+    -fx-text-fill: -elipse-text-strong;
+}
+.nav-item:hover .ic-nav {
+    -fx-stroke: -elipse-text;
+}
+.nav-item.active {
+    -fx-background-color: linear-gradient(to bottom, -elipse-nav-active-start, -elipse-nav-active-end);
+    -fx-border-color: -elipse-border-selected-strong;
+}
+.nav-item.active .nav-label {
+    -fx-text-fill: -elipse-accent-text;
+}
+.nav-item.active .ic-nav {
+    -fx-stroke: -elipse-accent;
+}
+.nav-item:focused,
+.nav-item:focus-visible {
+    -fx-border-color: -elipse-accent;
+}
+.profile-chip {
+    -fx-background-color: -elipse-surface;
+    -fx-background-radius: 24;
+    -fx-border-color: -elipse-border;
+    -fx-border-radius: 24;
+    -fx-border-width: 1;
+    -fx-padding: 5 12 5 6;
+    -fx-cursor: hand;
+}
+.profile-chip:hover {
+    -fx-background-color: -elipse-hover;
+    -fx-border-color: -elipse-border-hover;
+}
+.profile-chip:pressed {
+    -fx-background-color: -elipse-selected;
+}
+.profile-chip.active {
+    -fx-background-color: -elipse-selected;
+    -fx-border-color: -elipse-border-selected-strong;
+}
+.profile-chip:focused,
+.profile-chip:focus-visible {
+    -fx-border-color: -elipse-accent;
+}
+.profile-chip-name {
+    -fx-text-fill: -elipse-text-strong;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 12px;
+}
+.profile-chip-dot {
+    -fx-background-color: -elipse-accent;
+    -fx-background-radius: 99;
+    -fx-min-width: 6px;
+    -fx-min-height: 6px;
+    -fx-max-width: 6px;
+    -fx-max-height: 6px;
+}
+.profile-chip-local {
+    -fx-text-fill: -elipse-accent;
+    -fx-font-family: "Inter Bold";
+    -fx-font-size: 9px;
+}
+
+/* --------------------------------------------------------------------------
+   Footer status bar
+   -------------------------------------------------------------------------- */
+
+.statusbar {
+    -fx-background-color: -elipse-header;
+    -fx-border-color: -elipse-border-subtle transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+.status-text {
+    -fx-text-fill: -elipse-muted-strong;
+    -fx-font-size: 11.5px;
+}
+.status-ready {
+    -fx-text-fill: -elipse-accent-text;
+    -fx-font-family: "Inter SemiBold";
+}
+.status-warning {
+    -fx-text-fill: -elipse-warning-text;
+}
+.status-memory {
+    -fx-text-fill: -elipse-muted;
+    -fx-font-size: 11.5px;
+    -fx-padding: 0 10 0 0;
+}
+.footer-console {
+    -fx-background-color: -elipse-surface;
+    -fx-background-radius: 8;
+    -fx-border-color: -elipse-border;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-text-fill: -elipse-text-soft;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 11px;
+    -fx-padding: 6 12 6 11;
+    -fx-cursor: hand;
+}
+.footer-console:hover {
+    -fx-background-color: -elipse-hover;
+    -fx-border-color: -elipse-border-hover-strong;
+    -fx-text-fill: -elipse-text-strong;
+}
+.footer-console:pressed {
+    -fx-background-color: -elipse-selected;
+}
+.footer-console:focused,
+.footer-console:focus-visible {
+    -fx-border-color: -elipse-accent;
+}
+.statusbar .divider {
+    -fx-background-color: -elipse-border-soft;
+    -fx-min-width: 1px;
+    -fx-max-width: 1px;
+    -fx-min-height: 18px;
+    -fx-max-height: 18px;
+}
+
+/* --------------------------------------------------------------------------
+   Shared typography, buttons and badges
+   -------------------------------------------------------------------------- */
+
+.page-body {
+    -fx-background-color: -elipse-bg;
+}
+.page {
+    -fx-background-color: -elipse-bg;
+}
+.page-scroll,
+.page-scroll > .viewport {
+    -fx-background-color: -elipse-bg;
+}
+.page-scroll {
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+}
+
+.page-title {
+    -fx-text-fill: -elipse-text-strong;
+    -fx-font-family: "Inter Display Bold";
+    -fx-font-size: 25px;
+}
+.page-subtitle {
+    -fx-text-fill: -elipse-muted;
+    -fx-font-size: 12px;
+}
+.section-title {
+    -fx-text-fill: -elipse-text-strong;
+    -fx-font-family: "Inter ExtraBold";
+    -fx-font-size: 15px;
+}
+.section-caption {
+    -fx-text-fill: -elipse-muted-soft;
+    -fx-font-size: 11.5px;
+}
+.footnote {
+    -fx-text-fill: -elipse-muted-soft;
+    -fx-font-size: 11px;
+    -fx-line-spacing: 2px;
+}
+.muted-small {
+    -fx-text-fill: -elipse-muted;
+    -fx-font-size: 11px;
+}
+
+.badge {
+    -fx-background-color: -elipse-badge-bg;
+    -fx-background-radius: 20;
+    -fx-border-color: -elipse-border-strong;
+    -fx-border-radius: 20;
+    -fx-border-width: 1;
+    -fx-text-fill: -elipse-badge-text;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 10px;
+    -fx-padding: 3 9 3 9;
+}
+.badge-accent {
+    -fx-background-color: rgba(163, 230, 53, 0.13);
+    -fx-border-color: rgba(163, 230, 53, 0.34);
+    -fx-text-fill: -elipse-accent-text;
+}
+.badge-neutral {
+    -fx-background-color: -elipse-badge-bg;
+    -fx-border-color: -elipse-border-strong;
+    -fx-text-fill: -elipse-badge-text;
+}
+.badge-xs {
+    -fx-font-size: 9.5px;
+    -fx-padding: 2 7 2 7;
+}
+
+.btn-primary {
+    -fx-background-color: -elipse-accent;
+    -fx-background-radius: 9;
+    -fx-text-fill: -elipse-accent-ink;
+    -fx-font-family: "Inter Bold";
+    -fx-font-size: 12.5px;
+    -fx-padding: 10 18 10 18;
+    -fx-cursor: hand;
+}
+.btn-primary:hover {
+    -fx-background-color: -elipse-accent-hover;
+}
+.btn-primary:pressed {
+    -fx-background-color: -elipse-accent-pressed;
+}
+.btn-primary:focused,
+.btn-primary:focus-visible {
+    -fx-border-color: -elipse-accent-ink;
+    -fx-border-width: 1.5;
+    -fx-border-insets: 2;
+    -fx-border-radius: 7;
+}
+.btn-primary:disabled {
+    -fx-opacity: 0.42;
+    -fx-cursor: default;
+}
+.btn-primary .icon-path.ic-on-accent {
+    -fx-stroke: -elipse-accent-ink;
+}
+
+.btn-play {
+    -fx-font-family: "Inter ExtraBold";
+    -fx-font-size: 13.5px;
+    -fx-padding: 13 24 13 22;
+    -fx-background-radius: 10;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.32), 18, 0.12, 0, 7);
+}
+.btn-play:focused,
+.btn-play:focus-visible {
+    -fx-border-radius: 8;
+}
+
+.btn-ghost {
+    -fx-background-color: -elipse-surface;
+    -fx-background-radius: 9;
+    -fx-border-color: -elipse-border;
+    -fx-border-radius: 9;
+    -fx-border-width: 1;
+    -fx-text-fill: -elipse-text-soft;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 11.5px;
+    -fx-padding: 9 14 9 13;
+    -fx-cursor: hand;
+}
+.btn-ghost:hover {
+    -fx-background-color: -elipse-hover;
+    -fx-border-color: -elipse-border-hover-strong;
+    -fx-text-fill: -elipse-text-strong;
+}
+.btn-ghost:pressed {
+    -fx-background-color: -elipse-selected;
+}
+.btn-ghost:focused,
+.btn-ghost:focus-visible {
+    -fx-border-color: -elipse-accent;
+}
+.btn-ghost:disabled {
+    -fx-opacity: 0.45;
+    -fx-cursor: default;
+}
+
+.btn-secondary {
+    -fx-background-color: -elipse-secondary;
+    -fx-background-radius: 9;
+    -fx-border-color: -elipse-border-strong;
+    -fx-border-radius: 9;
+    -fx-border-width: 1;
+    -fx-text-fill: -elipse-text;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 11.5px;
+    -fx-padding: 9 14 9 13;
+    -fx-cursor: hand;
+}
+.btn-secondary:hover {
+    -fx-background-color: -elipse-secondary-hover;
+    -fx-border-color: -elipse-border-hover;
+}
+.btn-secondary:pressed {
+    -fx-background-color: -elipse-nav-active-start;
+}
+.btn-secondary:focused,
+.btn-secondary:focus-visible {
+    -fx-border-color: -elipse-accent;
+}
+.btn-secondary:disabled {
+    -fx-opacity: 0.6;
+    -fx-cursor: default;
+}
+
+.btn-danger {
+    -fx-background-color: transparent;
+    -fx-background-radius: 9;
+    -fx-border-color: rgba(248, 113, 113, 0.28);
+    -fx-border-radius: 9;
+    -fx-border-width: 1;
+    -fx-text-fill: -elipse-danger-text;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 11.5px;
+    -fx-padding: 9 13 9 12;
+    -fx-cursor: hand;
+}
+.btn-danger:hover {
+    -fx-background-color: rgba(248, 113, 113, 0.10);
+    -fx-border-color: rgba(248, 113, 113, 0.55);
+    -fx-text-fill: -elipse-danger-text-strong;
+}
+.btn-danger:pressed {
+    -fx-background-color: rgba(248, 113, 113, 0.18);
+    -fx-border-color: -elipse-danger;
+}
+.btn-danger:focused,
+.btn-danger:focus-visible {
+    -fx-border-color: -elipse-danger;
+}
+.btn-danger:disabled {
+    -fx-opacity: 0.35;
+    -fx-cursor: default;
+}
+
+.btn-danger-solid {
+    -fx-background-color: -elipse-danger-strong;
+    -fx-background-radius: 9;
+    -fx-text-fill: -elipse-white;
+    -fx-font-family: "Inter Bold";
+    -fx-font-size: 12.5px;
+    -fx-padding: 10 18 10 18;
+    -fx-cursor: hand;
+}
+.btn-danger-solid:hover {
+    -fx-background-color: -elipse-danger;
+}
+.btn-danger-solid:pressed {
+    -fx-background-color: -elipse-danger-pressed;
+}
+.btn-danger-solid:focused,
+.btn-danger-solid:focus-visible {
+    -fx-border-color: -elipse-white;
+    -fx-border-radius: 8;
+    -fx-border-width: 1.5;
+    -fx-border-insets: 2;
+}
+.btn-danger-solid:disabled {
+    -fx-opacity: 0.42;
+    -fx-cursor: default;
+}
+
+.btn-small {
+    -fx-font-size: 11px;
+    -fx-padding: 7 11 7 10;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+}
+.btn-tall {
+    -fx-font-size: 13.5px;
+    -fx-padding: 13 20 13 20;
+    -fx-background-radius: 10;
+}
+
+.link-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-border-color: transparent;
+    -fx-border-radius: 6;
+    -fx-border-width: 1;
+    -fx-text-fill: -elipse-accent;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 11px;
+    -fx-padding: 4 5 4 5;
+    -fx-cursor: hand;
+}
+.link-button:hover {
+    -fx-text-fill: -elipse-accent-text;
+    -fx-background-color: rgba(163, 230, 53, 0.08);
+}
+.link-button:pressed {
+    -fx-text-fill: -elipse-accent-pressed;
+    -fx-background-color: -elipse-accent-selection-muted;
+}
+.link-button:focused,
+.link-button:focus-visible {
+    -fx-border-color: -elipse-accent;
+    -fx-border-radius: 6;
+}
+.link-button .ic-link {
+    -fx-stroke: -elipse-accent;
+}
+
+.icon-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent;
+    -fx-border-radius: 8;
+    -fx-padding: 7;
+    -fx-cursor: hand;
+}
+.icon-button:hover {
+    -fx-background-color: -elipse-hover;
+}
+.icon-button:pressed {
+    -fx-background-color: -elipse-selected;
+}
+.icon-button:focused,
+.icon-button:focus-visible {
+    -fx-border-color: -elipse-accent;
+}
+.icon-button-bordered {
+    -fx-background-color: -elipse-surface;
+    -fx-border-color: -elipse-border;
+    -fx-min-width: 36px;
+    -fx-pref-width: 36px;
+    -fx-max-width: 36px;
+    -fx-min-height: 36px;
+    -fx-pref-height: 36px;
+    -fx-max-height: 36px;
+    -fx-padding: 0;
+}
+.icon-button-bordered:hover {
+    -fx-background-color: -elipse-hover;
+    -fx-border-color: -elipse-border-hover-strong;
+}
+.icon-button-bordered:pressed {
+    -fx-background-color: -elipse-selected;
+}
+.icon-button-bordered:focused,
+.icon-button-bordered:focus-visible {
+    -fx-border-color: -elipse-accent;
+}
+.icon-button-small {
+    -fx-padding: 5;
+    -fx-background-radius: 7;
+}
+
+/* --------------------------------------------------------------------------
+   Inicio
+   -------------------------------------------------------------------------- */
+
+.hero {
+    -fx-background-color: -elipse-surface;
+    -fx-background-radius: 16;
+    -fx-border-color: -elipse-border;
+    -fx-border-radius: 16;
+    -fx-border-width: 1;
+}
+.hero-shade {
+    -fx-background-radius: 16;
+    -fx-background-color: linear-gradient(to right, rgba(4, 7, 12, 0.92) 0%, rgba(6, 10, 17, 0.72) 36%, rgba(7, 12, 19, 0.22) 72%, rgba(7, 12, 19, 0.04) 100%);
+}
+.hero-title {
+    -fx-text-fill: -elipse-white;
+    -fx-font-family: "Inter Display ExtraBold";
+    -fx-font-size: 46px;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 16, 0.1, 0, 4);
+}
+.hero-subtitle {
+    -fx-text-fill: -elipse-text-soft;
+    -fx-font-size: 13.5px;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 8, 0.1, 0, 2);
+}
+.hero-version-button {
+    -fx-background-color: rgba(10, 15, 26, 0.78);
+    -fx-background-radius: 10;
+    -fx-border-color: rgba(233, 237, 243, 0.20);
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 9 13 9 10;
+    -fx-cursor: hand;
+}
+.hero-version-button:hover {
+    -fx-background-color: rgba(18, 27, 43, 0.94);
+    -fx-border-color: rgba(163, 230, 53, 0.55);
+}
+.hero-version-button:pressed {
+    -fx-background-color: rgba(8, 12, 21, 0.95);
+}
+.hero-version-button:focused,
+.hero-version-button:focus-visible {
+    -fx-border-color: -elipse-accent;
+}
+.hero-version-button:disabled {
+    -fx-opacity: 0.55;
+    -fx-cursor: default;
+}
+.hero-media-toggle {
+    -fx-background-color: rgba(10, 15, 26, 0.74);
+    -fx-background-radius: 99;
+    -fx-border-color: rgba(233, 237, 243, 0.26);
+    -fx-border-radius: 99;
+    -fx-border-width: 1;
+    -fx-padding: 0;
+    -fx-min-width: 34px;
+    -fx-pref-width: 34px;
+    -fx-max-width: 34px;
+    -fx-min-height: 34px;
+    -fx-pref-height: 34px;
+    -fx-max-height: 34px;
+    -fx-cursor: hand;
+}
+.hero-media-toggle:hover {
+    -fx-background-color: rgba(18, 27, 43, 0.94);
+    -fx-border-color: rgba(163, 230, 53, 0.6);
+}
+.hero-media-toggle:pressed {
+    -fx-background-color: rgba(8, 12, 21, 0.96);
+}
+.hero-media-toggle:focused,
+.hero-media-toggle:focus-visible {
+    -fx-border-color: -elipse-accent;
+}
+.hero-version-button .icon-tile {
+    -fx-background-color: rgba(163, 230, 53, 0.13);
+    -fx-border-color: transparent;
+    -fx-background-radius: 9;
+    -fx-border-radius: 9;
+}
+.version-pill-text {
+    -fx-text-fill: -elipse-text-strong;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 12px;
+}
+
+.list-card {
+    -fx-background-color: -elipse-surface;
+    -fx-background-radius: 13;
+    -fx-border-color: -elipse-border;
+    -fx-border-radius: 13;
+    -fx-border-width: 1;
+    -fx-padding: 10 14 10 12;
+    -fx-cursor: hand;
+}
+.list-card:hover {
+    -fx-background-color: -elipse-row-hover;
+    -fx-border-color: -elipse-border-hover;
+}
+.list-card:pressed {
+    -fx-background-color: -elipse-hover;
+}
+.list-card.selected {
+    -fx-background-color: -elipse-selected;
+    -fx-border-color: -elipse-border-selected;
+}
+.list-card.selected:pressed {
+    -fx-background-color: -elipse-selected-2;
+}
+.list-card:focused,
+.list-card:focus-visible {
+    -fx-border-color: -elipse-accent;
+}
+.list-card.selected .icon-tile {
+    -fx-background-color: rgba(163, 230, 53, 0.12);
+    -fx-border-color: -elipse-accent-selection;
+}
+.list-card.selected .icon-tile .icon-path {
+    -fx-stroke: -elipse-accent;
+}
+.list-card.selected .ic-dim {
+    -fx-stroke: -elipse-accent;
+}
+.home-card-empty {
+    -fx-cursor: default;
+    -fx-border-color: -elipse-border-soft;
+}
+.home-card-empty:hover {
+    -fx-background-color: -elipse-surface;
+    -fx-border-color: -elipse-border-soft;
+}
+.list-title {
+    -fx-text-fill: -elipse-text-strong;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 13px;
+}
+.list-sub {
+    -fx-text-fill: -elipse-muted;
+    -fx-font-size: 11.5px;
+}
+
+/* --------------------------------------------------------------------------
+   Instalaciones · catálogo · perfiles (paneles con detalle)
+   -------------------------------------------------------------------------- */
+
+.panel-list {
+    -fx-background-color: -elipse-surface-2;
+    -fx-background-radius: 14;
+    -fx-border-color: -elipse-border-soft;
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+}
+.detail-panel {
+    -fx-background-color: -elipse-surface;
+    -fx-background-radius: 15;
+    -fx-border-color: -elipse-border;
+    -fx-border-radius: 15;
+    -fx-border-width: 1;
+    -fx-padding: 16;
+}
+.detail-title {
+    -fx-text-fill: -elipse-text-strong;
+    -fx-font-family: "Inter Display Bold";
+    -fx-font-size: 23px;
+}
+.detail-title-sm {
+    -fx-font-size: 18px;
+}
+.detail-subtitle {
+    -fx-text-fill: -elipse-muted;
+    -fx-font-size: 11.5px;
+}
+.detail-panel .icon-tile {
+    -fx-background-color: -elipse-elevated;
+    -fx-border-color: -elipse-border-strong;
+}
+.detail-media {
+    -fx-background-color: -elipse-surface-2;
+    -fx-background-radius: 14;
+    -fx-border-color: -elipse-border;
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+    -fx-padding: 4;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.28), 18, 0.12, 0, 6);
+}
+.detail-row {
+    -fx-padding: 9 1 9 1;
+    -fx-border-color: transparent transparent -elipse-border-subtle transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.detail-row-last {
+    -fx-border-color: transparent;
+}
+.detail-key {
+    -fx-text-fill: -elipse-muted;
+    -fx-font-size: 11px;
+}
+.detail-value {
+    -fx-text-fill: -elipse-text-soft;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 11.5px;
+}
+.detail-path {
+    -fx-font-family: "Inter";
+    -fx-font-weight: normal;
+    -fx-font-size: 11px;
+    -fx-text-fill: -elipse-text-soft;
+}
+.detail-mono {
+    -fx-font-family: "Consolas", "Cascadia Mono", monospace;
+    -fx-font-size: 11px;
+    -fx-font-weight: normal;
+}
+.divider {
+    -fx-background-color: -elipse-border-soft;
+    -fx-min-height: 1px;
+    -fx-pref-height: 1px;
+    -fx-max-height: 1px;
+}
+
+.empty-panel {
+    -fx-background-color: -elipse-surface-2;
+    -fx-background-radius: 16;
+    -fx-border-color: -elipse-border-soft;
+    -fx-border-radius: 16;
+    -fx-border-width: 1;
+}
+.empty-title {
+    -fx-text-fill: -elipse-text-strong;
+    -fx-font-family: "Inter Bold";
+    -fx-font-size: 17px;
+}
+.empty-desc {
+    -fx-text-fill: -elipse-muted-strong;
+    -fx-font-size: 11.5px;
+    -fx-line-spacing: 3px;
+}
+.empty-panel .icon-tile {
+    -fx-background-color: rgba(163, 230, 53, 0.10);
+    -fx-border-color: rgba(163, 230, 53, 0.26);
+}
+
+/* Catálogo ---------------------------------------------------------------- */
+
+.segmented {
+    -fx-background-color: -elipse-surface-2;
+    -fx-background-radius: 9;
+    -fx-border-color: -elipse-border;
+    -fx-border-radius: 9;
+    -fx-border-width: 1;
+    -fx-padding: 3;
+}
+.segment {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6;
+    -fx-border-color: transparent;
+    -fx-border-radius: 6;
+    -fx-text-fill: -elipse-muted;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 11px;
+    -fx-padding: 6 12 6 12;
+    -fx-cursor: hand;
+}
+.segment:hover {
+    -fx-background-color: -elipse-hover;
+    -fx-text-fill: -elipse-text;
+}
+.segment:pressed {
+    -fx-background-color: -elipse-selected;
+}
+.segment:selected {
+    -fx-background-color: -elipse-selected-2;
+    -fx-text-fill: -elipse-accent-text;
+}
+.segment:focused,
+.segment:focus-visible {
+    -fx-border-color: -elipse-accent;
+}
+
+.catalog-list-panel {
+    -fx-padding: 6;
+}
+.version-row {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent transparent -elipse-border-subtle transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 6 12 6 12;
+    -fx-cursor: hand;
+}
+.version-row:hover {
+    -fx-background-color: -elipse-row-hover;
+}
+.version-row:pressed {
+    -fx-background-color: -elipse-hover;
+}
+.version-row.selected {
+    -fx-background-color: -elipse-selected;
+    -fx-background-radius: 9;
+    -fx-border-color: -elipse-border-selected;
+    -fx-border-width: 1;
+    -fx-border-radius: 9;
+}
+.version-row:focused,
+.version-row:focus-visible {
+    -fx-border-color: -elipse-accent;
+    -fx-border-width: 1;
+    -fx-border-radius: 9;
+}
+.version-id {
+    -fx-text-fill: -elipse-text;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 12.5px;
+}
+.version-meta {
+    -fx-text-fill: -elipse-muted;
+    -fx-font-size: 11px;
+}
+.version-state-muted {
+    -fx-text-fill: -elipse-muted-soft;
+    -fx-font-size: 11px;
+}
+.version-row.selected .version-id {
+    -fx-text-fill: -elipse-text-strong;
+}
+.catalog-detail-footer,
+.detail-footer {
+    -fx-border-color: -elipse-border-soft transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 11 0 0 0;
+}
+
+/* --------------------------------------------------------------------------
+   Form controls
+   -------------------------------------------------------------------------- */
+
+.text-field {
+    -fx-background-color: -elipse-field;
+    -fx-background-insets: 0;
+    -fx-background-radius: 9;
+    -fx-border-color: -elipse-border;
+    -fx-border-radius: 9;
+    -fx-border-width: 1;
+    -fx-text-fill: -elipse-text;
+    -fx-prompt-text-fill: -elipse-placeholder;
+    -fx-font-size: 12px;
+    -fx-padding: 9 11 9 11;
+    -fx-highlight-fill: rgba(163, 230, 53, 0.28);
+    -fx-highlight-text-fill: -elipse-white;
+}
+.text-field:hover {
+    -fx-border-color: -elipse-border-hover;
+}
+.text-field:focused {
+    -fx-background-color: -elipse-surface-2;
+    -fx-border-color: -elipse-accent;
+}
+.text-field.field-invalid,
+.text-field.field-invalid:hover,
+.text-field.field-invalid:focused {
+    -fx-border-color: -elipse-danger;
+    -fx-background-color: rgba(248, 113, 113, 0.06);
+}
+.search-field {
+    -fx-padding: 8 12 8 36;
+    -fx-background-color: -elipse-surface-2;
+    -fx-font-size: 11.5px;
+}
+.text-area {
+    -fx-background-color: -elipse-field;
+    -fx-background-insets: 0;
+    -fx-background-radius: 9;
+    -fx-border-color: -elipse-border;
+    -fx-border-radius: 9;
+    -fx-border-width: 1;
+    -fx-text-fill: -elipse-text;
+    -fx-font-size: 12px;
+    -fx-highlight-fill: rgba(163, 230, 53, 0.28);
+    -fx-highlight-text-fill: -elipse-white;
+    -fx-padding: 0;
+}
+.text-area:hover {
+    -fx-border-color: -elipse-border-hover;
+}
+.text-area:focused {
+    -fx-border-color: -elipse-accent;
+}
+.text-area .content {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-padding: 8 10 8 10;
+}
+.text-area .scroll-pane {
+    -fx-background-color: transparent;
+}
+.settings-textarea {
+    -fx-font-family: "Consolas", "Cascadia Mono", monospace;
+    -fx-font-size: 11.5px;
+    -fx-prompt-text-fill: -elipse-placeholder;
+}
+.field-label {
+    -fx-text-fill: -elipse-muted-strong;
+    -fx-font-family: "Inter Bold";
+    -fx-font-size: 10px;
+}
+.field-error {
+    -fx-text-fill: -elipse-danger-text;
+    -fx-font-size: 11px;
+}
+.form-hint {
+    -fx-text-fill: -elipse-muted-soft;
+    -fx-font-size: 11px;
+}
+
+.toggle-button {
+    -fx-background-insets: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Ajustes
+   -------------------------------------------------------------------------- */
+
+.settings-card {
+    -fx-background-color: -elipse-surface;
+    -fx-background-radius: 14;
+    -fx-border-color: -elipse-border-soft;
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+    -fx-padding: 17 19 17 19;
+}
+.settings-card .icon-tile {
+    -fx-background-color: rgba(163, 230, 53, 0.09);
+    -fx-border-color: rgba(163, 230, 53, 0.22);
+}
+.settings-card .icon-tile .icon-path {
+    -fx-stroke: -elipse-accent;
+}
+.settings-desc {
+    -fx-text-fill: -elipse-muted;
+    -fx-font-size: 11.5px;
+    -fx-line-spacing: 2px;
+}
+.ram-summary {
+    -fx-background-color: -elipse-selected;
+    -fx-background-radius: 8;
+    -fx-border-color: -elipse-border-selected-soft;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-text-fill: -elipse-accent-text;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 11px;
+    -fx-padding: 8 12 8 12;
+}
+.path-box {
+    -fx-background-color: -elipse-field;
+    -fx-background-radius: 9;
+    -fx-border-color: -elipse-border;
+    -fx-border-radius: 9;
+    -fx-border-width: 1;
+    -fx-padding: 7 7 7 11;
+}
+.path-text {
+    -fx-text-fill: -elipse-text-soft;
+    -fx-font-size: 11px;
+}
+.info-strip {
+    -fx-background-color: rgba(163, 230, 53, 0.055);
+    -fx-background-radius: 10;
+    -fx-border-color: rgba(163, 230, 53, 0.20);
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 10 12 10 11;
+}
+.info-strip .icon-tile {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-min-width: 18px;
+    -fx-min-height: 18px;
+}
+.info-text {
+    -fx-text-fill: -elipse-muted-strong;
+    -fx-font-size: 11px;
+    -fx-line-spacing: 2px;
+}
+.detected-row {
+    -fx-background-color: -elipse-field;
+    -fx-background-radius: 8;
+    -fx-border-color: -elipse-border;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-padding: 6 9 6 10;
+}
+.detected-path {
+    -fx-text-fill: -elipse-text-soft;
+    -fx-font-size: 11px;
+}
+
+/* --------------------------------------------------------------------------
+   Consola
+   -------------------------------------------------------------------------- */
+
+.console-panel {
+    -fx-background-color: -elipse-bg-deep;
+    -fx-background-radius: 14;
+    -fx-border-color: -elipse-border-soft;
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+}
+.console-bar {
+    -fx-background-color: -elipse-field;
+    -fx-background-radius: 13 13 0 0;
+}
+.console-session {
+    -fx-text-fill: -elipse-text-soft;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 11px;
+}
+.console-meta {
+    -fx-text-fill: -elipse-muted-soft;
+    -fx-font-size: 11px;
+}
+.status-dot {
+    -fx-background-color: -elipse-accent;
+    -fx-background-radius: 99;
+    -fx-min-width: 7px;
+    -fx-min-height: 7px;
+    -fx-max-width: 7px;
+    -fx-max-height: 7px;
+}
+.console-output {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-background-radius: 0 0 13 13;
+    -fx-font-family: "Consolas", "Cascadia Mono", monospace;
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -elipse-console-text;
+    -fx-padding: 0;
+}
+.console-output:focused {
+    -fx-border-color: transparent;
+}
+.console-output .content {
+    -fx-background-color: transparent;
+    -fx-background-radius: 0 0 13 13;
+    -fx-padding: 12 14 12 14;
+}
+
+/* --------------------------------------------------------------------------
+   Selector de versión y diálogos (capa superpuesta)
+   -------------------------------------------------------------------------- */
+
+.overlay-layer {
+    -fx-background-color: transparent;
+}
+.dropdown-scrim {
+    -fx-background-color: rgba(3, 5, 9, 0.38);
+}
+.dropdown-panel {
+    -fx-background-color: -elipse-surface;
+    -fx-background-radius: 14;
+    -fx-border-color: -elipse-border-panel;
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+    -fx-padding: 8;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 30, 0.15, 0, 12);
+}
+.dropdown-header {
+    -fx-text-fill: -elipse-muted-soft;
+    -fx-font-family: "Inter Bold";
+    -fx-font-size: 9.5px;
+    -fx-padding: 8 10 4 10;
+}
+.dropdown-item {
+    -fx-background-color: transparent;
+    -fx-background-radius: 9;
+    -fx-border-color: transparent;
+    -fx-border-radius: 9;
+    -fx-border-width: 1;
+    -fx-padding: 7 9 7 9;
+    -fx-cursor: hand;
+}
+.dropdown-item:hover {
+    -fx-background-color: -elipse-hover;
+}
+.dropdown-item:pressed {
+    -fx-background-color: -elipse-selected-2;
+}
+.dropdown-item.selected {
+    -fx-background-color: -elipse-selected;
+    -fx-border-color: -elipse-border-selected-strong;
+}
+.dropdown-item:focused,
+.dropdown-item:focus-visible {
+    -fx-border-color: -elipse-accent;
+}
+.dropdown-title {
+    -fx-text-fill: -elipse-text-strong;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 12px;
+}
+.dropdown-sub {
+    -fx-text-fill: -elipse-muted;
+    -fx-font-size: 11px;
+}
+.dropdown-separator {
+    -fx-background-color: -elipse-border-soft;
+    -fx-min-height: 1px;
+    -fx-pref-height: 1px;
+    -fx-max-height: 1px;
+}
+.dropdown-action {
+    -fx-background-color: transparent;
+    -fx-background-radius: 9;
+    -fx-border-color: transparent;
+    -fx-border-radius: 9;
+    -fx-border-width: 1;
+    -fx-padding: 9 10 9 10;
+    -fx-cursor: hand;
+}
+.dropdown-action:hover {
+    -fx-background-color: -elipse-hover;
+}
+.dropdown-action:pressed {
+    -fx-background-color: -elipse-selected;
+}
+.dropdown-action:focused,
+.dropdown-action:focus-visible {
+    -fx-border-color: -elipse-accent;
+}
+.dropdown-action-text {
+    -fx-text-fill: -elipse-accent;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 11.5px;
+}
+
+.dialog-scrim {
+    -fx-background-color: rgba(2, 4, 8, 0.72);
+}
+.dialog-card {
+    -fx-background-color: -elipse-dialog;
+    -fx-background-radius: 16;
+    -fx-border-color: -elipse-border-panel;
+    -fx-border-radius: 16;
+    -fx-border-width: 1;
+    -fx-padding: 22;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 38, 0.2, 0, 16);
+}
+.dialog-title {
+    -fx-text-fill: -elipse-text-strong;
+    -fx-font-family: "Inter Bold";
+    -fx-font-size: 16px;
+}
+.dialog-message {
+    -fx-text-fill: -elipse-muted-strong;
+    -fx-font-size: 11.5px;
+    -fx-line-spacing: 3px;
+}
+.tile-danger {
+    -fx-background-color: rgba(248, 113, 113, 0.12);
+    -fx-border-color: rgba(248, 113, 113, 0.36);
+}
+
+/* --------------------------------------------------------------------------
+   Avatares
+   -------------------------------------------------------------------------- */
+
+.profile-avatar {
+    -fx-background-color: -elipse-avatar-bg;
+}
+
+/* --------------------------------------------------------------------------
+   Scrollbars discretas y tooltips
+   -------------------------------------------------------------------------- */
+
+.clean-scroll {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-border-color: transparent;
+}
+.clean-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+.scroll-pane {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+.scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+.scroll-pane > .corner {
+    -fx-background-color: transparent;
+}
+.scroll-bar {
+    -fx-background-color: transparent;
+}
+.scroll-bar:vertical {
+    -fx-pref-width: 9px;
+    -fx-padding: 2 2 2 1;
+}
+.scroll-bar:horizontal {
+    -fx-pref-height: 9px;
+    -fx-padding: 2 2 1 2;
+}
+.scroll-bar .track {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+.scroll-bar .track-background {
+    -fx-background-color: transparent;
+}
+.scroll-bar .thumb {
+    -fx-background-color: -elipse-scrollbar;
+    -fx-background-radius: 6;
+    -fx-background-insets: 0;
+}
+.scroll-bar .thumb:hover {
+    -fx-background-color: -elipse-scrollbar-hover;
+}
+.scroll-bar .thumb:pressed {
+    -fx-background-color: -elipse-scrollbar-pressed;
+}
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-pref-height: 0;
+    -fx-pref-width: 0;
+}
+.scroll-bar .increment-arrow,
+.scroll-bar .decrement-arrow {
+    -fx-shape: " ";
+    -fx-padding: 0;
+}
+
+.tooltip {
+    -fx-background-color: -elipse-elevated;
+    -fx-background-radius: 7;
+    -fx-border-color: -elipse-border-strong;
+    -fx-border-radius: 7;
+    -fx-border-width: 1;
+    -fx-text-fill: -elipse-text;
+    -fx-font-size: 11px;
+    -fx-padding: 6 9 6 9;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 12, 0.1, 0, 4);
+}
+
+/* --------------------------------------------------------------------------
+   Primer inicio (onboarding)
+   -------------------------------------------------------------------------- */
+
+.onboarding-root {
+    -fx-background-color: linear-gradient(to bottom right, #0D1524, #080B12);
+    -fx-padding: 0;
+}
+.onboarding-card {
+    -fx-background-color: -elipse-surface;
+    -fx-background-radius: 18;
+    -fx-border-color: -elipse-border;
+    -fx-border-radius: 18;
+    -fx-border-width: 1;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.52), 36, 0.16, 0, 16);
+}
+.onboarding-visual {
+    -fx-background-color: -elipse-surface-2;
+    -fx-background-radius: 18 0 0 18;
+}
+.onboarding-visual-shade {
+    -fx-background-color: linear-gradient(to bottom, rgba(5, 9, 15, 0.40) 0%, rgba(5, 9, 15, 0.62) 46%, rgba(5, 9, 15, 0.94) 100%);
+}
+.onboarding-brand {
+    -fx-text-fill: -elipse-white;
+    -fx-font-family: "Inter ExtraBold";
+    -fx-font-size: 22px;
+}
+.onboarding-eyebrow {
+    -fx-text-fill: -elipse-accent;
+    -fx-font-family: "Inter Bold";
+    -fx-font-size: 9.5px;
+}
+.onboarding-visual-title {
+    -fx-text-fill: -elipse-white;
+    -fx-font-family: "Inter Display ExtraBold";
+    -fx-font-size: 29px;
+    -fx-line-spacing: -2px;
+}
+.onboarding-visual-sub {
+    -fx-text-fill: -elipse-text-soft;
+    -fx-font-size: 12px;
+    -fx-line-spacing: 3px;
+}
+.onboarding-feature {
+    -fx-text-fill: -elipse-text-soft;
+    -fx-font-size: 11.5px;
+}
+.onboarding-form {
+    -fx-background-color: transparent;
+}
+.onboarding-title {
+    -fx-text-fill: -elipse-text-strong;
+    -fx-font-family: "Inter Display Bold";
+    -fx-font-size: 24px;
+}
+.onboarding-subtitle {
+    -fx-text-fill: -elipse-muted;
+    -fx-font-size: 11.5px;
+    -fx-line-spacing: 2px;
+}
+.onboarding-field {
+    -fx-padding: 10 12 10 12;
+    -fx-font-size: 12.5px;
+}
+.onboarding-versions-panel {
+    -fx-background-color: -elipse-surface-2;
+    -fx-background-radius: 12;
+    -fx-border-color: -elipse-border-soft;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 6;
+}
+.onboarding-version-row {
+    -fx-background-color: transparent;
+    -fx-background-radius: 9;
+    -fx-border-color: transparent;
+    -fx-border-radius: 9;
+    -fx-border-width: 1;
+    -fx-padding: 6 10 6 8;
+    -fx-cursor: hand;
+}
+.onboarding-version-row:hover {
+    -fx-background-color: -elipse-row-hover;
+    -fx-border-color: -elipse-border-soft;
+}
+.onboarding-version-row:pressed {
+    -fx-background-color: -elipse-hover;
+}
+.onboarding-version-row.selected {
+    -fx-background-color: -elipse-selected;
+    -fx-border-color: -elipse-border-selected;
+}
+.onboarding-version-row.selected:pressed {
+    -fx-background-color: -elipse-selected-2;
+}
+.onboarding-version-row:focused,
+.onboarding-version-row:focus-visible {
+    -fx-border-color: -elipse-accent;
+}
+.onboarding-version-row .version-id {
+    -fx-text-fill: -elipse-text;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 12px;
+}
+.onboarding-version-row.selected .version-id {
+    -fx-text-fill: -elipse-text-strong;
+}
+.onboarding-state {
+    -fx-alignment: center;
+    -fx-spacing: 9px;
+}
+.onboarding-state-text {
+    -fx-text-fill: -elipse-muted;
+    -fx-font-size: 11.5px;
+    -fx-text-alignment: center;
+    -fx-line-spacing: 2px;
+}
