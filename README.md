@@ -44,7 +44,7 @@ Elipse is an experimental Minecraft Java Edition launcher. Give it a try and sen
 - Internet connection for downloading Minecraft files
 - [Eclipse Temurin](https://adoptium.net/es/temurin/releases/) is a recommended Java distribution
 
-**Note:** Minecraft versions may require different Java versions. Elipse allows you to configure the Java executable used to launch the game.
+**Note:** Minecraft versions may require different Java versions. Elipse detects installed Java runtimes and, when no custom path is configured, automatically selects the best compatible Java for each version. You can still select a specific executable in Ajustes.
 
 ## Run from source
 
@@ -135,6 +135,7 @@ Elipse is currently under active development, i hope lol.
 
 - Real download progress bar with live percentage, byte counts and current phase for Minecraft installation and repair
 - Complete session console: launcher services, downloads, verification, authentication, classpath, Java checks, launch command and Minecraft process output
+- Improved Java runtime detection (environment variables, PATH, Windows registry and common JDK/JRE directories) with automatic selection of the best compatible Java per Minecraft version and safe fallback for invalid configured paths
 - Windows EXE installer/portable package and Linux AppImage packaging
 
 ### Alpha 0.2.0

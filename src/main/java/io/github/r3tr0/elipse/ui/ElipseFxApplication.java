@@ -4,6 +4,8 @@ import io.github.r3tr0.elipse.app.LauncherBackend;
 import io.github.r3tr0.elipse.config.AppPaths;
 import io.github.r3tr0.elipse.config.LauncherConfig;
 import io.github.r3tr0.elipse.download.DownloadProgress;
+import io.github.r3tr0.elipse.launch.JavaInstallation;
+import io.github.r3tr0.elipse.launch.JavaSelection;
 import io.github.r3tr0.elipse.profile.PlayerProfile;
 import io.github.r3tr0.elipse.profile.ProfileAvatarService;
 import io.github.r3tr0.elipse.version.MinecraftVersion;
@@ -122,9 +124,10 @@ public final class ElipseFxApplication extends Application {
     private CatalogView catalogView;
     private InstallationsView installationsView;
     private Integer currentJavaMajor;
-    private String detectedJavaPath = "";
-    private boolean javaDetectionDone;
-    private String javaDetectionInFlightPath;
+    private String currentJavaNote;
+    private String javaResolvedKey;
+    private String javaResolvingKey;
+    private long javaResolveGeneration;
 
     private String currentPage = "inicio";
     private String renderedPage;
@@ -759,31 +762,54 @@ public final class ElipseFxApplication extends Application {
             ensureCurrentJava();
             ensureJavaRequirement(selectedVersion);
             Integer required = javaRequirement(selectedVersion);
+            boolean resolvingJava = currentJavaMajor == null && javaResolvingKey != null;
             String current = currentJavaMajor == null ? "Java —" : "Java " + currentJavaMajor;
-            if (required == null) {
+            if (resolvingJava) {
+                text = required == null
+                        ? current + " · consultando requisito…"
+                        : current + " · buscando Java " + required + "…";
+                iconName = "refresh";
+                iconColor = "ic-tile";
+            } else if (required == null) {
                 boolean loading = isJavaRequirementLoading(selectedVersion);
-                text = current + (loading
-                        ? " · consultando requisito…"
-                        : " · requisito no disponible");
-                iconName = loading ? "refresh" : "info";
-                iconColor = loading ? "ic-tile" : "ic-muted";
+                if (loading) {
+                    text = current + " · consultando requisito…";
+                    iconName = "refresh";
+                    iconColor = "ic-tile";
+                } else if (currentJavaMajor == null) {
+                    text = current + " · sin Java disponible";
+                    iconName = "exclamation";
+                    iconColor = "ic-warning";
+                    statusTip = currentJavaNote == null || currentJavaNote.isBlank()
+                            ? "No se detectó un Java válido. Instálalo o selecciona su ruta en Ajustes."
+                            : currentJavaNote;
+                } else {
+                    text = current + " · requisito no disponible";
+                    iconName = "info";
+                    iconColor = "ic-muted";
+                }
             } else {
                 text = current + " · requiere Java " + required;
-                boolean matches = currentJavaMajor != null && currentJavaMajor.intValue() == required.intValue();
+                boolean matches = currentJavaMajor != null && currentJavaMajor >= required;
                 if (matches) {
                     ready = true;
                     iconName = "check-circle";
                     iconColor = "ic-success";
-                    statusTip = "Java " + required + " detectado. Es compatible con Minecraft " + selectedVersion + ".";
+                    statusTip = "Java " + currentJavaMajor + " detectado. Es compatible con Minecraft "
+                            + selectedVersion + "."
+                            + (currentJavaNote == null || currentJavaNote.isBlank() ? "" : " " + currentJavaNote);
                 } else {
                     iconName = "exclamation";
                     iconColor = "ic-warning";
                     if (currentJavaMajor == null) {
-                        statusTip = "No se pudo detectar el Java configurado. Minecraft " + selectedVersion
-                                + " requiere Java " + required + " o superior.";
+                        statusTip = currentJavaNote == null || currentJavaNote.isBlank()
+                                ? "No se encontró un Java válido para Minecraft " + selectedVersion
+                                + ". Requiere Java " + required
+                                + " o superior. Instálalo o selecciona su ruta en Ajustes."
+                                : currentJavaNote;
                     } else {
-                        statusTip = "Java " + currentJavaMajor + " no coincide con Java " + required
-                                + ". Es posible que Minecraft " + selectedVersion + " no funcione correctamente.";
+                        statusTip = "Java " + currentJavaMajor + " no es compatible con Minecraft "
+                                + selectedVersion + " (requiere Java " + required + " o superior).";
                     }
                 }
             }
@@ -1196,54 +1222,71 @@ public final class ElipseFxApplication extends Application {
         }
         String configured = backend.getConfig().getJavaPath();
         String path = configured == null ? "" : configured.trim();
-        if (path.equals(detectedJavaPath) && javaDetectionDone) {
+        Integer required = javaRequirement(selectedVersion);
+        String key = path + "|" + (required == null ? "" : required);
+        if (key.equals(javaResolvedKey) || key.equals(javaResolvingKey)) {
             return;
         }
-        if (path.isBlank()) {
-            currentJavaMajor = Runtime.version().feature();
-            detectedJavaPath = "";
-            javaDetectionDone = true;
-            javaDetectionInFlightPath = null;
-            return;
-        }
-        if (path.equals(javaDetectionInFlightPath)) {
-            return;
-        }
-        javaDetectionInFlightPath = path;
-        if (!path.equals(detectedJavaPath)) {
-            currentJavaMajor = null;
-            javaDetectionDone = false;
-        }
+        final long generation = ++javaResolveGeneration;
+        javaResolvingKey = key;
+        currentJavaMajor = null;
+        currentJavaNote = null;
         workers.submit(() -> {
             Integer major = null;
+            String note = null;
             try {
-                major = backend.getCurrentJavaMajorVersion();
-            } catch (Exception ignored) {
-                // Shown as "Java —" in the footer; the real error appears if the user tries to play.
-            }
-            Integer detected = major;
-            Platform.runLater(() -> {
-                if (path.equals(javaDetectionInFlightPath)) {
-                    javaDetectionInFlightPath = null;
+                JavaSelection selection = backend.resolveCurrentJava(required);
+                major = selection.installation().majorVersion();
+                if (selection.fallback() && selection.note() != null && !selection.note().isBlank()) {
+                    note = selection.note();
                 }
-                String latest = backend.getConfig().getJavaPath();
-                latest = latest == null ? "" : latest.trim();
-                if (!path.equals(latest)) {
+            } catch (Exception error) {
+                note = safeMessage(error);
+            }
+            final Integer detected = major;
+            final String detectedNote = note;
+            Platform.runLater(() -> {
+                if (generation == javaResolveGeneration && key.equals(javaResolvingKey)) {
+                    javaResolvingKey = null;
+                }
+                if (generation != javaResolveGeneration) {
                     ensureCurrentJava();
                     refreshFooter();
                     return;
                 }
-                detectedJavaPath = path;
+                String latest = backend.getConfig().getJavaPath();
+                latest = latest == null ? "" : latest.trim();
+                Integer latestRequired = javaRequirement(selectedVersion);
+                String latestKey = latest + "|" + (latestRequired == null ? "" : latestRequired);
+                if (!key.equals(latestKey)) {
+                    ensureCurrentJava();
+                    refreshFooter();
+                    return;
+                }
+                javaResolvedKey = key;
                 currentJavaMajor = detected;
-                javaDetectionDone = true;
+                currentJavaNote = detectedNote;
                 if (detected == null) {
-                    appendLog("No se pudo detectar la versión del Java configurado.");
+                    appendLog("No se pudo resolver Java: "
+                            + (detectedNote == null || detectedNote.isBlank() ? "no disponible." : detectedNote));
+                } else if (detectedNote != null && !detectedNote.isBlank()) {
+                    appendLog("Java: " + detectedNote);
                 } else {
                     appendLog("Java detectado: " + detected + ".");
                 }
                 refreshFooter();
             });
         });
+    }
+
+    /** Forces Java detection again, e.g. after saving settings or installing a runtime. */
+    private void refreshCurrentJava() {
+        javaResolveGeneration++;
+        javaResolvedKey = null;
+        javaResolvingKey = null;
+        currentJavaMajor = null;
+        currentJavaNote = null;
+        ensureCurrentJava();
     }
 
     void selectVersion(String id) {
@@ -1609,11 +1652,11 @@ public final class ElipseFxApplication extends Application {
         });
     }
 
-    void detectJavaInstallations(Consumer<List<Path>> onSuccess, Consumer<Exception> onFailure) {
+    void detectJavaInstallations(Consumer<List<JavaInstallation>> onSuccess, Consumer<Exception> onFailure) {
         setStatus("Buscando instalaciones de Java…");
         workers.submit(() -> {
             try {
-                List<Path> results = backend.detectJavaInstallations();
+                List<JavaInstallation> results = backend.detectJavaRuntimes();
                 Platform.runLater(() -> onSuccess.accept(results));
             } catch (Exception error) {
                 Platform.runLater(() -> onFailure.accept(error));
@@ -1753,11 +1796,10 @@ public final class ElipseFxApplication extends Application {
             config.setCustomJvmArguments(previousArguments);
             throw error;
         }
-        appendLog("Ajustes guardados: RAM " + minimum + "–" + maximum + " MB, Java "
+        appendLog("Ajustes guardados: RAM " + minimum + "-" + maximum + " MB, Java "
                 + (javaPath.isBlank() ? "automático" : javaPath) + ".");
-        if (!javaPath.equals(previousJavaPath)) {
-            ensureCurrentJava();
-        }
+        refreshCurrentJava();
+        refreshFooter();
         setStatus("Ajustes guardados");
     }
 

@@ -1,6 +1,7 @@
 package io.github.r3tr0.elipse.ui;
 
 import io.github.r3tr0.elipse.config.LauncherConfig;
+import io.github.r3tr0.elipse.launch.JavaInstallation;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -65,11 +66,24 @@ final class SettingsPage {
         detect.setGraphic(Icons.icon("search", 15, "ic-muted"));
         detect.setGraphicTextGap(6);
 
-        HBox javaRow = new HBox(8, javaPath, browse, detect);
+        Button automatic = new Button("Automático");
+        automatic.getStyleClass().add("btn-ghost");
+        automatic.setGraphic(Icons.icon("refresh", 15, "ic-muted"));
+        automatic.setGraphicTextGap(6);
+        automatic.setTooltip(new Tooltip("Dejar la ruta vacía para detectar y usar el Java adecuado automáticamente"));
+        automatic.setAccessibleText("Usar Java automático");
+        automatic.setOnAction(event -> {
+            javaPath.setText("");
+            app.setStatus("Java automático seleccionado. Recuerda guardar los ajustes.");
+        });
+
+        HBox javaRow = new HBox(8, javaPath, browse, detect, automatic);
         javaRow.setAlignment(Pos.CENTER_LEFT);
         VBox javaField = new VBox(5, javaLabel, javaRow, javaError);
 
-        Label detectionSummary = Ui.label("Busca instalaciones de Java disponibles en este equipo.", "form-hint");
+        Label detectionSummary = Ui.label(
+                "Elipse busca Java en JAVA_HOME, PATH, el registro de Windows y las carpetas habituales de JDK/JRE.",
+                "form-hint");
         VBox detectedList = new VBox(6);
         detectedList.setVisible(false);
         detectedList.setManaged(false);
@@ -89,7 +103,7 @@ final class SettingsPage {
         });
 
         VBox javaCard = settingsCard("coffee", "Java",
-                "Ruta al ejecutable de Java. Si se deja vacía, Elipse usa el Java disponible en el sistema.",
+                "Ruta al ejecutable de Java. Si se deja vacía, Elipse detecta y usa automáticamente el Java más adecuado para cada versión de Minecraft.",
                 javaField, detectionSummary, detectedList);
         VBox.setVgrow(javaCard, Priority.NEVER);
 
@@ -303,7 +317,7 @@ final class SettingsPage {
     }
 
     private static void populateDetected(ElipseFxApplication app, TextField javaPath, Label summary,
-                                         VBox detectedList, List<Path> results) {
+                                         VBox detectedList, List<JavaInstallation> results) {
         detectedList.getChildren().clear();
         if (results == null || results.isEmpty()) {
             summary.setText("No se detectaron instalaciones de Java en las rutas habituales.");
@@ -314,22 +328,30 @@ final class SettingsPage {
         }
         summary.setText("Se detectaron " + results.size()
                 + (results.size() == 1 ? " instalación." : " instalaciones.") + " Elige una para usarla:");
-        for (Path path : results) {
+        for (JavaInstallation java : results) {
             HBox row = new HBox(9);
             row.getStyleClass().add("detected-row");
             row.setAlignment(Pos.CENTER_LEFT);
-            Label pathLabel = Ui.label(path.toString(), "detected-path");
+
+            VBox text = new VBox(2);
+            text.setMinWidth(0);
+            text.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(text, Priority.ALWAYS);
+            Label titleLabel = Ui.label(java.displayName(), "detected-title");
+            String pathText = java.executable().toString();
+            Label pathLabel = Ui.label(pathText, "detected-path");
             pathLabel.setMinWidth(0);
             pathLabel.setMaxWidth(Double.MAX_VALUE);
-            HBox.setHgrow(pathLabel, Priority.ALWAYS);
-            Tooltip.install(pathLabel, new Tooltip(path.toString()));
+            Tooltip.install(pathLabel, new Tooltip(pathText));
+            text.getChildren().addAll(titleLabel, pathLabel);
+
             Button use = new Button("Usar");
             use.getStyleClass().add("link-button");
             use.setOnAction(event -> {
-                javaPath.setText(path.toString());
+                javaPath.setText(pathText);
                 app.setStatus("Java seleccionado. Recuerda guardar los ajustes.");
             });
-            row.getChildren().addAll(Icons.icon("coffee", 15, "ic-muted"), pathLabel, use);
+            row.getChildren().addAll(Icons.icon("coffee", 15, "ic-muted"), text, use);
             detectedList.getChildren().add(row);
         }
         detectedList.setVisible(true);

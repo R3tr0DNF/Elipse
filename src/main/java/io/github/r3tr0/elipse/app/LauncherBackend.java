@@ -11,7 +11,9 @@ import io.github.r3tr0.elipse.download.DownloadProgress;
 import io.github.r3tr0.elipse.download.DownloadProgressListener;
 import io.github.r3tr0.elipse.install.MinecraftInstallationService;
 import io.github.r3tr0.elipse.launch.ClasspathBuilder;
+import io.github.r3tr0.elipse.launch.JavaInstallation;
 import io.github.r3tr0.elipse.launch.JavaRuntimeService;
+import io.github.r3tr0.elipse.launch.JavaSelection;
 import io.github.r3tr0.elipse.launch.MinecraftArgumentsBuilder;
 import io.github.r3tr0.elipse.launch.MinecraftLaunchService;
 import io.github.r3tr0.elipse.profile.PlayerProfile;
@@ -68,6 +70,10 @@ public final class LauncherBackend {
         return versionService.getVersions();
     }
 
+    public List<JavaInstallation> detectJavaRuntimes() {
+        return javaRuntimeService.detectInstallations();
+    }
+
     public List<Path> detectJavaInstallations() {
         return javaRuntimeService.detectJavaInstallations();
     }
@@ -115,7 +121,7 @@ public final class LauncherBackend {
                 return null;
             }
             JsonNode major = mapper.readTree(versionJson.toFile()).path("javaVersion").path("majorVersion");
-            if (!major.isIntegralNumber()) {
+            if (!major.isIntegralNumber() || major.asInt() <= 0) {
                 return null;
             }
             int value = major.asInt();
@@ -127,14 +133,19 @@ public final class LauncherBackend {
     }
 
     /**
-     * Major version of the Java runtime Elipse would use to launch Minecraft: the current
-     * runtime when no custom path is configured, otherwise the selected executable.
+     * Resolves the Java runtime Elipse would use for Minecraft. Blank paths use automatic
+     * detection, invalid or incompatible configured paths fall back to the best detected runtime.
+     */
+    public JavaSelection resolveCurrentJava(Integer requiredMajor) throws IOException {
+        return javaRuntimeService.selectJava(config.getJavaPath(), requiredMajor);
+    }
+
+    /**
+     * Major version of the Java runtime Elipse would use to launch Minecraft: automatically
+     * detected when no custom path is configured.
      */
     public int getCurrentJavaMajorVersion() throws IOException, InterruptedException {
-        if (config.getJavaPath() == null || config.getJavaPath().isBlank()) {
-            return Runtime.version().feature();
-        }
-        return launchService.getJavaMajorVersion(config.getJavaPath());
+        return resolveCurrentJava(null).installation().majorVersion();
     }
 
     /**
@@ -154,7 +165,7 @@ public final class LauncherBackend {
             return cached;
         }
         JsonNode major = versionService.getVersionDetails(version).path("javaVersion").path("majorVersion");
-        if (!major.isIntegralNumber()) {
+        if (!major.isIntegralNumber() || major.asInt() <= 0) {
             return null;
         }
         int value = major.asInt();
@@ -187,6 +198,16 @@ public final class LauncherBackend {
         DownloadProgressListener progress = progressListener == null
                 ? DownloadProgressListener.NOOP
                 : progressListener;
+
+        // Fail before downloading if there is no usable Java at all.
+        JavaSelection availableJava = javaRuntimeService.selectJava(
+                config.getJavaPath(), getInstalledJavaRequirement(requestedVersionId));
+        System.out.println("Java available: " + availableJava.installation().displayName()
+                + " (" + availableJava.installation().executable() + ")");
+        if (availableJava.fallback() && availableJava.note() != null) {
+            System.out.println("Java note: " + availableJava.note());
+        }
+
         Path clientJar = installationService.installVersion(requestedVersionId, progress);
         String versionId = clientJar.getFileName().toString().replaceFirst("\\.jar$", "");
 
@@ -242,22 +263,37 @@ public final class LauncherBackend {
         List<String> gameArguments = argumentsBuilder.build(
                 authentication, versionDetails, gameDirectory, gameDirectory.resolve("assets"));
 
-        int selectedJava = launchService.getJavaMajorVersion(config.getJavaPath());
-        System.out.println("Java selected: " + selectedJava);
         JsonNode requiredJavaNode = versionDetails.path("javaVersion").path("majorVersion");
-        if (!requiredJavaNode.isMissingNode() && !requiredJavaNode.isNull()) {
-            int requiredJava = requiredJavaNode.asInt();
+        Integer requiredJava = null;
+        if (requiredJavaNode.isIntegralNumber() && requiredJavaNode.asInt() > 0) {
+            requiredJava = requiredJavaNode.asInt();
+        }
+
+        JavaSelection javaSelection = javaRuntimeService.selectJava(config.getJavaPath(), requiredJava);
+        JavaInstallation selectedJava = javaSelection.installation();
+        String configuredJava = config.getJavaPath() == null || config.getJavaPath().isBlank()
+                ? "automático"
+                : config.getJavaPath().trim();
+        System.out.println("Java configured: " + configuredJava);
+        if (javaSelection.fallback() && javaSelection.note() != null) {
+            System.out.println("Java fallback: " + javaSelection.note());
+        } else {
+            System.out.println("Java source: " + (javaSelection.configured() ? "ruta configurada" : "detección automática"));
+        }
+        System.out.println("Java selected: " + selectedJava.majorVersion()
+                + " (" + selectedJava.executable() + ")");
+        if (requiredJava != null) {
             System.out.println("Java required: " + requiredJava);
-            if (selectedJava < requiredJava) {
+            if (selectedJava.majorVersion() < requiredJava) {
                 throw new IOException("Minecraft " + versionId + " requiere Java " + requiredJava
-                        + " o superior; se detectó Java " + selectedJava + ".");
+                        + " o superior; se detectó Java " + selectedJava.majorVersion() + ".");
             }
         } else {
             System.out.println("No explicit Java requirement found in version metadata.");
         }
 
         List<String> command = launchService.buildCommand(
-                config.getJavaPath(), classpath, gameDirectory, versionId,
+                selectedJava.executable().toString(), classpath, gameDirectory, versionId,
                 config.getRamMinimum(), config.getRamAllocation(), mainClass, jvmArguments, gameArguments);
 
         launchService.printCommand(command);
