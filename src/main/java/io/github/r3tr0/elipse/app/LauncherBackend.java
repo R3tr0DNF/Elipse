@@ -7,6 +7,8 @@ import io.github.r3tr0.elipse.auth.OfflineAuthenticationProvider;
 import io.github.r3tr0.elipse.config.AppPaths;
 import io.github.r3tr0.elipse.config.ConfigService;
 import io.github.r3tr0.elipse.config.LauncherConfig;
+import io.github.r3tr0.elipse.download.DownloadProgress;
+import io.github.r3tr0.elipse.download.DownloadProgressListener;
 import io.github.r3tr0.elipse.install.MinecraftInstallationService;
 import io.github.r3tr0.elipse.launch.ClasspathBuilder;
 import io.github.r3tr0.elipse.launch.JavaRuntimeService;
@@ -161,7 +163,12 @@ public final class LauncherBackend {
     }
 
     public Path installVersion(String versionId) throws IOException, InterruptedException {
-        return installationService.installVersion(versionId);
+        return installVersion(versionId, DownloadProgressListener.NOOP);
+    }
+
+    public Path installVersion(String versionId, DownloadProgressListener progressListener)
+            throws IOException, InterruptedException {
+        return installationService.installVersion(versionId, progressListener);
     }
 
     public void saveConfig() throws IOException {
@@ -169,8 +176,24 @@ public final class LauncherBackend {
     }
 
     public Process launchVersion(String requestedVersionId, Consumer<String> output) throws IOException, InterruptedException {
-        Path clientJar = installationService.installVersion(requestedVersionId);
+        return launchVersion(requestedVersionId, output, DownloadProgressListener.NOOP);
+    }
+
+    public Process launchVersion(
+            String requestedVersionId,
+            Consumer<String> output,
+            DownloadProgressListener progressListener
+    ) throws IOException, InterruptedException {
+        DownloadProgressListener progress = progressListener == null
+                ? DownloadProgressListener.NOOP
+                : progressListener;
+        Path clientJar = installationService.installVersion(requestedVersionId, progress);
         String versionId = clientJar.getFileName().toString().replaceFirst("\\.jar$", "");
+
+        progress.onProgress(DownloadProgress.preparing("Preparando inicio de Minecraft " + versionId + "…"));
+
+        System.out.println("Selected Minecraft version: " + versionId);
+
         Path gameDirectory = getGameDirectory();
         Path versionJson = gameDirectory.resolve("versions").resolve(versionId).resolve(versionId + ".json");
         JsonNode versionDetails = mapper.readTree(versionJson.toFile());
@@ -178,9 +201,23 @@ public final class LauncherBackend {
         PlayerProfile profile = profileManager.getActiveProfile();
         AuthenticationResult authentication = new OfflineAuthenticationProvider().authenticate(profile.getUsername());
 
+        System.out.println("Offline authentication:");
+        System.out.println("Username: " + authentication.getUsername());
+        System.out.println("UUID: " + authentication.getUuid());
+        System.out.println("Authenticated: " + authentication.isAuthenticated());
+
         String classpath = new ClasspathBuilder().build(versionDetails, gameDirectory);
         if (classpath.isBlank()) {
             throw new IOException("El classpath de Minecraft está vacío.");
+        }
+
+        System.out.println("Classpath generated successfully");
+        String[] classpathEntries = classpath.split(java.util.regex.Pattern.quote(System.getProperty("path.separator")));
+        System.out.println("Classpath entries: " + classpathEntries.length);
+        if (classpath.contains(clientJar.toAbsolutePath().toString())) {
+            System.out.println("Minecraft client is present in classpath");
+        } else {
+            System.err.println("Minecraft client is missing from classpath");
         }
 
         String mainClass = versionDetails.path("mainClass").asText();
@@ -206,17 +243,32 @@ public final class LauncherBackend {
                 authentication, versionDetails, gameDirectory, gameDirectory.resolve("assets"));
 
         int selectedJava = launchService.getJavaMajorVersion(config.getJavaPath());
+        System.out.println("Java selected: " + selectedJava);
         JsonNode requiredJavaNode = versionDetails.path("javaVersion").path("majorVersion");
-        if (!requiredJavaNode.isMissingNode() && selectedJava < requiredJavaNode.asInt()) {
-            throw new IOException("Minecraft " + versionId + " requiere Java " + requiredJavaNode.asInt()
-                    + " o superior; se detectó Java " + selectedJava + ".");
+        if (!requiredJavaNode.isMissingNode() && !requiredJavaNode.isNull()) {
+            int requiredJava = requiredJavaNode.asInt();
+            System.out.println("Java required: " + requiredJava);
+            if (selectedJava < requiredJava) {
+                throw new IOException("Minecraft " + versionId + " requiere Java " + requiredJava
+                        + " o superior; se detectó Java " + selectedJava + ".");
+            }
+        } else {
+            System.out.println("No explicit Java requirement found in version metadata.");
         }
 
         List<String> command = launchService.buildCommand(
                 config.getJavaPath(), classpath, gameDirectory, versionId,
                 config.getRamMinimum(), config.getRamAllocation(), mainClass, jvmArguments, gameArguments);
 
+        launchService.printCommand(command);
+
+        System.out.println();
+        System.out.println("Launching Minecraft...");
+
         output.accept("[ELIPSE] Iniciando Minecraft " + versionId + " con el perfil " + profile.getUsername());
-        return launchService.launchCaptured(command, gameDirectory, output);
+        Process process = launchService.launchCaptured(command, gameDirectory, output);
+        System.out.println("Minecraft process started.");
+        System.out.println("Process ID: " + process.pid());
+        return process;
     }
 }

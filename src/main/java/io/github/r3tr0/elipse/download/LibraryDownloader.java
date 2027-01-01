@@ -28,7 +28,90 @@ public class LibraryDownloader {
     private final HttpClient httpClient = HttpClient.newHttpClient();
 
 
+    public record LibraryPlan(long totalBytes, int totalFiles) {
+    }
+
+    /**
+     * Estimates the real byte and file totals for the libraries that will be downloaded or
+     * verified on this machine, mirroring the rules used by {@link #downloadLibraries}.
+     */
+    public LibraryPlan planLibraries(JsonNode versionDetails) throws IOException {
+        JsonNode libraries = versionDetails.get("libraries");
+
+        if (libraries == null || !libraries.isArray()) {
+            throw new IOException("Version metadata does not contain libraries");
+        }
+
+        long totalBytes = 0;
+        int totalFiles = 0;
+
+        for (int i = 0; i < libraries.size(); i++) {
+            JsonNode library = libraries.get(i);
+
+            if (!isLibraryAllowed(library)) {
+                continue;
+            }
+
+            JsonNode artifact = library.path("downloads").path("artifact");
+
+            if (!artifact.isMissingNode()) {
+                if (hasDownloadableUrl(artifact)) {
+                    totalBytes += artifact.path("size").asLong(0);
+                    totalFiles++;
+                }
+            } else if (library.has("name")) {
+                String libraryName = library.path("name").asText();
+                String[] rawParts = libraryName.split(":");
+                String artifactName = rawParts.length > 1 ? rawParts[1] : "";
+                boolean hasNativeClassifiers = library.has("natives");
+
+                if (!libraryName.isBlank()
+                        && !(hasNativeClassifiers && artifactName.endsWith("-platform"))
+                        && rawParts.length >= 3 && rawParts.length <= 4) {
+                    totalFiles++;
+                }
+            }
+
+            JsonNode natives = library.path("natives");
+
+            if (natives.isMissingNode()) {
+                continue;
+            }
+
+            JsonNode nativeNode = natives.get(getCurrentOs());
+
+            if (nativeNode == null || nativeNode.isMissingNode()) {
+                continue;
+            }
+
+            String classifier = nativeNode.asText().replace("${arch}", getNativeArch());
+            JsonNode nativeArtifact = library.path("downloads").path("classifiers").get(classifier);
+
+            if (nativeArtifact != null && !nativeArtifact.isMissingNode()) {
+                if (hasDownloadableUrl(nativeArtifact)) {
+                    totalBytes += nativeArtifact.path("size").asLong(0);
+                    totalFiles++;
+                }
+            } else if (!library.path("name").asText().isBlank()) {
+                totalFiles++;
+            }
+        }
+
+        return new LibraryPlan(totalBytes, totalFiles);
+    }
+
+    private boolean hasDownloadableUrl(JsonNode artifact) {
+        return !artifact.path("path").asText().isBlank() && !artifact.path("url").asText().isBlank();
+    }
+
     public void downloadLibraries(JsonNode versionDetails, Path gameDirectory) throws IOException, InterruptedException {
+        downloadLibraries(versionDetails, gameDirectory, DownloadReporter.NOOP);
+    }
+
+    public void downloadLibraries(JsonNode versionDetails, Path gameDirectory, DownloadReporter reporter)
+            throws IOException, InterruptedException {
+
+        DownloadReporter progress = reporter == null ? DownloadReporter.NOOP : reporter;
 
         JsonNode libraries = versionDetails.get("libraries");
 
@@ -65,7 +148,7 @@ public class LibraryDownloader {
 
             if (!artifact.isMissingNode()) {
 
-                wasDownloaded = downloadArtifact(artifact, librariesDirectory);
+                wasDownloaded = downloadArtifact(artifact, librariesDirectory, progress);
 
             } else if (library.has("name")) {
 
@@ -81,7 +164,7 @@ public class LibraryDownloader {
 
                 } else {
 
-                    wasDownloaded = downloadLegacyLibrary(library, librariesDirectory);
+                    wasDownloaded = downloadLegacyLibrary(library, librariesDirectory, progress);
                 }
             }
 
@@ -118,7 +201,7 @@ public class LibraryDownloader {
 
             if (nativeArtifact != null && !nativeArtifact.isMissingNode()) {
 
-                boolean nativeWasDownloaded = downloadArtifact(nativeArtifact, librariesDirectory);
+                boolean nativeWasDownloaded = downloadArtifact(nativeArtifact, librariesDirectory, progress);
 
                 if (nativeWasDownloaded) {
                     nativesDownloaded++;
@@ -136,7 +219,7 @@ public class LibraryDownloader {
 
                 System.out.println("Using legacy native classifier: " + classifier);
 
-                nativeJar = downloadLegacyNative(library, classifier, librariesDirectory);
+                nativeJar = downloadLegacyNative(library, classifier, librariesDirectory, progress);
 
                 nativesDownloaded++;
             }
@@ -158,7 +241,7 @@ public class LibraryDownloader {
     }
 
 
-    private boolean downloadLegacyLibrary(JsonNode library, Path librariesDirectory) throws IOException, InterruptedException {
+    private boolean downloadLegacyLibrary(JsonNode library, Path librariesDirectory, DownloadReporter reporter) throws IOException, InterruptedException {
 
         String libraryName = library.path("name").asText();
 
@@ -198,15 +281,16 @@ public class LibraryDownloader {
 
         String downloadUrl = repository + relativePath;
 
-        return downloadLegacyArtifact(relativePath, downloadUrl, librariesDirectory);
+        return downloadLegacyArtifact(relativePath, downloadUrl, librariesDirectory, reporter);
     }
 
-    private boolean downloadLegacyArtifact(String relativePath, String downloadUrl, Path librariesDirectory) throws IOException, InterruptedException {
+    private boolean downloadLegacyArtifact(String relativePath, String downloadUrl, Path librariesDirectory, DownloadReporter reporter) throws IOException, InterruptedException {
         Path libraryFile = resolveSafePath(librariesDirectory, relativePath);
 
         Files.createDirectories(libraryFile.getParent());
 
         if (Files.exists(libraryFile)) {
+            reporter.fileCompleted();
             return false;
         }
 
@@ -214,23 +298,24 @@ public class LibraryDownloader {
 
         HttpRequest request = HttpRequest.newBuilder().uri(URI.create(downloadUrl)).GET().build();
 
-        HttpResponse<Path> response = httpClient.send(request, HttpResponse.BodyHandlers.ofFile(temporaryFile));
+        HttpResponse<InputStream> response = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream());
 
-        if (response.statusCode() != 200){
-
-            Files.deleteIfExists(temporaryFile);
-
-            throw new IOException("Failed to download legacy library: " + relativePath + " HTTP status: " + response.statusCode());
-        }
+        HttpDownloadSupport.writeResponseToFile(
+                response,
+                temporaryFile,
+                "Failed to download legacy library: " + relativePath + " HTTP status: ",
+                reporter
+        );
 
         Files.move(temporaryFile, libraryFile, StandardCopyOption.REPLACE_EXISTING);
+        reporter.fileCompleted();
 
         System.out.println("Download legacy library: " + relativePath);
 
         return true;
     }
 
-    private Path downloadLegacyNative(JsonNode library, String classifier, Path librariesDirectory) throws IOException, InterruptedException {
+    private Path downloadLegacyNative(JsonNode library, String classifier, Path librariesDirectory, DownloadReporter reporter) throws IOException, InterruptedException {
 
         String libraryName = library.path("name").asText();
 
@@ -264,16 +349,17 @@ public class LibraryDownloader {
 
         String downloadUrl = repository + relativePath;
 
-        downloadLegacyArtifact(relativePath, downloadUrl, librariesDirectory);
+        downloadLegacyArtifact(relativePath, downloadUrl, librariesDirectory, reporter);
 
         return librariesDirectory.resolve(relativePath);
     }
 
-    private boolean downloadArtifact(JsonNode artifact, Path librariesDirectory) throws IOException, InterruptedException {
+    private boolean downloadArtifact(JsonNode artifact, Path librariesDirectory, DownloadReporter reporter) throws IOException, InterruptedException {
 
         String relativePath = artifact.path("path").asText();
         String downloadUrl = artifact.path("url").asText();
         String expectedSha1 = artifact.path("sha1").asText();
+        long expectedSize = artifact.path("size").asLong(0);
 
         if (relativePath.isBlank() || downloadUrl.isBlank()) {
             return false;
@@ -286,6 +372,8 @@ public class LibraryDownloader {
         if (Files.exists(libraryFile)) {
 
             if (expectedSha1.isBlank() || calculateSha1(libraryFile).equalsIgnoreCase(expectedSha1)) {
+                reporter.bytes(expectedSize);
+                reporter.fileCompleted();
                 return false;
             }
         }
@@ -294,14 +382,14 @@ public class LibraryDownloader {
 
         HttpRequest request = HttpRequest.newBuilder().uri(URI.create(downloadUrl)).GET().build();
 
-        HttpResponse<Path> response = httpClient.send(request, HttpResponse.BodyHandlers.ofFile(temporaryFile));
+        HttpResponse<InputStream> response = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream());
 
-        if (response.statusCode() != 200) {
-
-            Files.deleteIfExists(temporaryFile);
-
-            throw new IOException("Failed to download library: " + relativePath + " HTTP status: " + response.statusCode());
-        }
+        HttpDownloadSupport.writeResponseToFile(
+                response,
+                temporaryFile,
+                "Failed to download library: " + relativePath + " HTTP status: ",
+                reporter
+        );
 
         if (!expectedSha1.isBlank()) {
 
@@ -316,6 +404,7 @@ public class LibraryDownloader {
         }
 
         Files.move(temporaryFile, libraryFile, StandardCopyOption.REPLACE_EXISTING);
+        reporter.fileCompleted();
 
         System.out.println("Downloaded library: " + relativePath);
         return true;

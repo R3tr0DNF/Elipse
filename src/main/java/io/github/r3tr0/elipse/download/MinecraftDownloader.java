@@ -20,7 +20,14 @@ import java.net.http.HttpResponse;
 public class MinecraftDownloader {
     private final HttpClient httpClient = HttpClient.newHttpClient();
 
-    public Path downloadClient(JsonNode versionDetails, Path gameDirectory) throws IOException, InterruptedException{
+    public Path downloadClient(JsonNode versionDetails, Path gameDirectory) throws IOException, InterruptedException {
+        return downloadClient(versionDetails, gameDirectory, DownloadReporter.NOOP);
+    }
+
+    public Path downloadClient(JsonNode versionDetails, Path gameDirectory, DownloadReporter reporter)
+            throws IOException, InterruptedException {
+
+        DownloadReporter progress = reporter == null ? DownloadReporter.NOOP : reporter;
 
         String versionId = versionDetails.path("id").asText();
 
@@ -39,6 +46,7 @@ public class MinecraftDownloader {
         String downloadUrl = clientInfo.path("url").asText();
 
         String expectedSha1 = clientInfo.has("sha1") ? clientInfo.path("sha1").asText() : null;
+        long expectedSize = clientInfo.path("size").asLong(0);
 
         Path versionsDirectory = gameDirectory.resolve("versions").toAbsolutePath().normalize();
 
@@ -58,21 +66,26 @@ public class MinecraftDownloader {
 
             if (expectedSha1 == null || existingSha1.equalsIgnoreCase(expectedSha1)){
                 System.out.println("Minecraft client already downloaded.");
+                progress.bytes(expectedSize);
+                progress.fileCompleted();
                 return clientJar;
             }
 
             System.out.println("Existing client is invalid. Downloading again...");
         }
 
+        System.out.println("Downloading Minecraft client: " + versionId);
+
         HttpRequest request = HttpRequest.newBuilder().uri(URI.create(downloadUrl)).GET().build();
 
-        HttpResponse<Path> response = httpClient.send(request, HttpResponse.BodyHandlers.ofFile(temporaryFile));
+        HttpResponse<InputStream> response = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream());
 
-        if (response.statusCode() != 200){
-            Files.deleteIfExists(temporaryFile);
-
-            throw new IOException("Failed to download Minecraft client. Http status: " + response.statusCode());
-        }
+        HttpDownloadSupport.writeResponseToFile(
+                response,
+                temporaryFile,
+                "Failed to download Minecraft client. Http status: ",
+                progress
+        );
 
         if(expectedSha1 != null){
 
@@ -86,6 +99,7 @@ public class MinecraftDownloader {
          }
 
         Files.move(temporaryFile, clientJar, StandardCopyOption.REPLACE_EXISTING);
+        progress.fileCompleted();
 
         System.out.println("Minecraft client downloaded successfully");
         System.out.println("Client path: " + clientJar);

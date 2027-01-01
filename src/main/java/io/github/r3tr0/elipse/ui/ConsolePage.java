@@ -26,7 +26,7 @@ final class ConsolePage {
         VBox titles = new VBox(3);
         titles.getChildren().addAll(
                 Ui.label("Consola", "page-title"),
-                Ui.label("Registro de esta sesión del launcher y de los procesos de Minecraft iniciados desde Elipse.", "page-subtitle")
+                Ui.label("Registro completo de esta sesión: descargas, verificación, argumentos, Java y salida de Minecraft.", "page-subtitle")
         );
 
         Button clear = new Button("Limpiar");

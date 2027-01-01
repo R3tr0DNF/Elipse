@@ -14,14 +14,46 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 
 public class AssetDownloader {
-    private HttpClient httpClient = HttpClient.newHttpClient();
+    private final HttpClient httpClient = HttpClient.newHttpClient();
     private final ObjectMapper mapper = new ObjectMapper();
 
+    public record AssetObject(String name, String hash, long size) {
+    }
+
+    public record AssetPlan(
+            String assetIndexId,
+            List<AssetObject> objects,
+            boolean virtual,
+            boolean mapToResources,
+            long totalBytes,
+            int totalFiles
+    ) {
+    }
+
     public void downloadAssets(JsonNode versionDetails, Path gameDirectory) throws IOException, InterruptedException {
+        downloadAssets(versionDetails, gameDirectory, DownloadReporter.NOOP);
+    }
+
+    public void downloadAssets(JsonNode versionDetails, Path gameDirectory, DownloadReporter reporter)
+            throws IOException, InterruptedException {
+        AssetPlan plan = prepareAssets(versionDetails, gameDirectory);
+        downloadAssets(plan, gameDirectory, reporter);
+    }
+
+    /**
+     * Downloads/verifies the asset index and builds the real plan of unique asset objects.
+     * The returned totals are the reference used for progress calculation.
+     */
+    public AssetPlan prepareAssets(JsonNode versionDetails, Path gameDirectory)
+            throws IOException, InterruptedException {
         JsonNode assetIndex = versionDetails.get("assetIndex");
 
         if (assetIndex == null || assetIndex.get("id") == null || !assetIndex.hasNonNull("url")) {
@@ -40,7 +72,6 @@ public class AssetDownloader {
         }
 
         String assetIndexUrl = assetIndex.get("url").asText();
-
         String expectedIndexSha1 = assetIndex.has("sha1") ? assetIndex.get("sha1").asText() : null;
 
         Path assetsDirectory = gameDirectory.resolve("assets");
@@ -52,7 +83,8 @@ public class AssetDownloader {
 
         Path indexFile = resolveSafePath(indexesDirectory, assetIndexId + ".json");
 
-        downloadFile(assetIndexUrl, indexFile, expectedIndexSha1);
+        downloadFile(assetIndexUrl, indexFile, expectedIndexSha1, DownloadReporter.NOOP);
+        System.out.println("Asset index ready: " + assetIndexId);
 
         JsonNode indexJson = mapper.readTree(indexFile.toFile());
         JsonNode objects = indexJson.get("objects");
@@ -61,23 +93,53 @@ public class AssetDownloader {
             throw new IOException("Asset index does not contain objects");
         }
 
+        Map<String, AssetObject> uniqueObjects = new LinkedHashMap<>();
+        long totalBytes = 0;
+
+        var objectNames = objects.fieldNames();
+        while (objectNames.hasNext()) {
+            String objectName = objectNames.next();
+            JsonNode object = objects.get(objectName);
+            String hash = object.path("hash").asText();
+            validateAssetHash(hash);
+
+            if (uniqueObjects.containsKey(hash)) {
+                continue;
+            }
+
+            long size = object.path("size").asLong(0);
+            totalBytes += size;
+            uniqueObjects.put(hash, new AssetObject(objectName, hash, size));
+        }
+
+        return new AssetPlan(
+                assetIndexId,
+                List.copyOf(new ArrayList<>(uniqueObjects.values())),
+                indexJson.path("virtual").asBoolean(false),
+                indexJson.path("map_to_resources").asBoolean(false),
+                totalBytes,
+                uniqueObjects.size()
+        );
+    }
+
+    public void downloadAssets(AssetPlan plan, Path gameDirectory, DownloadReporter reporter)
+            throws IOException, InterruptedException {
+        DownloadReporter progress = reporter == null ? DownloadReporter.NOOP : reporter;
+
+        Path assetsDirectory = gameDirectory.resolve("assets");
+        Path indexesDirectory = assetsDirectory.resolve("indexes");
+        Path objectsDirectory = assetsDirectory.resolve("objects");
+
+        Files.createDirectories(indexesDirectory);
+        Files.createDirectories(objectsDirectory);
+
         int downloaded = 0;
         int skipped = 0;
 
-        var objectNames = objects.fieldNames();
-
-        while (objectNames.hasNext()){
-            String objectName = objectNames.next();
-
-            JsonNode object = objects.get(objectName);
-            String hash = object.get("hash").asText();
-
-            validateAssetHash(hash);
-
+        for (AssetObject object : plan.objects()) {
+            String hash = object.hash();
             String relativePath = hash.substring(0, 2) + "/" + hash;
-
             Path objectFile = resolveSafePath(objectsDirectory, relativePath);
-
             String objectUrl = "https://resources.download.minecraft.net/" + relativePath;
 
             if (Files.exists(objectFile)) {
@@ -85,44 +147,52 @@ public class AssetDownloader {
 
                 if (existingSha1.equalsIgnoreCase(hash)) {
                     skipped++;
+                    progress.bytes(object.size());
+                    progress.fileCompleted();
                     continue;
                 }
             }
 
             Files.createDirectories(objectFile.getParent());
-
-            downloadFile(objectUrl, objectFile, hash);
-
+            downloadFile(objectUrl, objectFile, hash, progress);
             downloaded++;
+            progress.fileCompleted();
 
-            System.out.println("Downloaded asset: " + objectName);
-
+            System.out.println("Downloaded asset: " + object.name());
         }
 
-        if (indexJson.path("virtual").asBoolean(false)){
-            createVirtualAssets(objects, objectsDirectory, assetsDirectory, assetIndexId);
+        Path indexFile = resolveSafePath(indexesDirectory, plan.assetIndexId() + ".json");
+        JsonNode indexJson = mapper.readTree(indexFile.toFile());
+        JsonNode objects = indexJson.get("objects");
+
+        if (objects == null) {
+            throw new IOException("Asset index does not contain objects");
         }
 
-        if (indexJson.path("map_to_resources").asBoolean(false)) {
+        if (plan.virtual()) {
+            createVirtualAssets(objects, objectsDirectory, assetsDirectory, plan.assetIndexId());
+        }
+
+        if (plan.mapToResources()) {
             createResourcesDirectory(objects, objectsDirectory, gameDirectory);
         }
 
         System.out.println("Assets downloaded: " + downloaded);
         System.out.println("Assets reused/skipped: " + skipped);
+    }
 
-        }
+    private void downloadFile(String url, Path destination, String expectedSha1, DownloadReporter reporter)
+            throws IOException, InterruptedException {
 
-    private void downloadFile(String url, Path destination, String expectedSha1) throws IOException, InterruptedException{
+        if (Files.exists(destination)) {
 
-        if(Files.exists(destination)) {
-
-            if (expectedSha1 == null){
+            if (expectedSha1 == null) {
                 return;
             }
 
             String existingSha1 = calculateSha1(destination);
 
-            if(existingSha1.equalsIgnoreCase(expectedSha1)){
+            if (existingSha1.equalsIgnoreCase(expectedSha1)) {
                 return;
             }
         }
@@ -131,13 +201,14 @@ public class AssetDownloader {
 
         HttpRequest request = HttpRequest.newBuilder().uri(URI.create(url)).GET().build();
 
-        HttpResponse<Path> response = httpClient.send(request, HttpResponse.BodyHandlers.ofFile(temporaryFile));
+        HttpResponse<InputStream> response = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream());
 
-        if (response.statusCode() != 200) {
-            Files.deleteIfExists(temporaryFile);
-
-            throw new IOException("Failed to download asset: " + url + "HTTP status: " + response.statusCode());
-        }
+        HttpDownloadSupport.writeResponseToFile(
+                response,
+                temporaryFile,
+                "Failed to download asset: " + url + " HTTP status: ",
+                reporter
+        );
 
         if (expectedSha1 != null) {
             String downloadedSha1 = calculateSha1(temporaryFile);
@@ -146,12 +217,10 @@ public class AssetDownloader {
                 Files.deleteIfExists(temporaryFile);
 
                 throw new IOException("Asset SHA-1 verification failed: " + destination);
-
             }
-
         }
 
-        Files.move(temporaryFile , destination, StandardCopyOption.REPLACE_EXISTING);
+        Files.move(temporaryFile, destination, StandardCopyOption.REPLACE_EXISTING);
     }
 
     private String calculateSha1(Path file) throws IOException {
@@ -221,7 +290,7 @@ public class AssetDownloader {
 
         var objectNames = objects.fieldNames();
 
-        while (objectNames.hasNext()) {
+        while (objectNames.hasNext()){
             String objectName = objectNames.next();
 
             JsonNode object = objects.get(objectName);

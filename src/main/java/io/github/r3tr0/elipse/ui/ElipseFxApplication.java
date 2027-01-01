@@ -1,7 +1,9 @@
 package io.github.r3tr0.elipse.ui;
 
 import io.github.r3tr0.elipse.app.LauncherBackend;
+import io.github.r3tr0.elipse.config.AppPaths;
 import io.github.r3tr0.elipse.config.LauncherConfig;
+import io.github.r3tr0.elipse.download.DownloadProgress;
 import io.github.r3tr0.elipse.profile.PlayerProfile;
 import io.github.r3tr0.elipse.profile.ProfileAvatarService;
 import io.github.r3tr0.elipse.version.MinecraftVersion;
@@ -22,10 +24,13 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
+import javafx.scene.control.OverrunStyle;
+import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
+import javafx.scene.image.Image;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
@@ -54,6 +59,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -70,8 +76,12 @@ public final class ElipseFxApplication extends Application {
         thread.setDaemon(true);
         return thread;
     });
+    private static final int MAX_CONSOLE_LINES = 5000;
+
     private final AtomicBoolean operationInProgress = new AtomicBoolean();
     private final List<String> consoleLines = new ArrayList<>();
+    private final ConcurrentLinkedQueue<String> pendingLogLines = new ConcurrentLinkedQueue<>();
+    private final AtomicBoolean logDrainScheduled = new AtomicBoolean();
     private final Map<String, Button> navButtons = new LinkedHashMap<>();
     private final Map<String, Integer> javaRequirements = new ConcurrentHashMap<>();
     private final Set<String> javaRequirementLoading = ConcurrentHashMap.newKeySet();
@@ -86,6 +96,13 @@ public final class ElipseFxApplication extends Application {
     private BorderPane shell;
     private HBox navbar;
     private HBox footer;
+    private VBox footerArea;
+    private VBox progressPanel;
+    private Label progressPhaseLabel;
+    private Label progressDetailLabel;
+    private Label progressPercentLabel;
+    private ProgressBar progressBar;
+    private ConsoleStreamCapture streamCapture;
     private StackPane pageHost;
     private StackPane overlay;
     private OnboardingView onboardingView;
@@ -143,6 +160,12 @@ public final class ElipseFxApplication extends Application {
     public void start(Stage primaryStage) {
         stage = primaryStage;
         stage.initStyle(StageStyle.UNDECORATED);
+        streamCapture = new ConsoleStreamCapture(this::appendLog);
+        streamCapture.install();
+        var iconUrl = getClass().getResource("/images/elipse.png");
+        if (iconUrl != null) {
+            stage.getIcons().add(new Image(iconUrl.toExternalForm()));
+        }
         try {
             backend = new LauncherBackend();
             avatarService = new ProfileAvatarService(backend.getConfigService());
@@ -210,6 +233,11 @@ public final class ElipseFxApplication extends Application {
             });
         }
         appendLog("Elipse Launcher iniciado.");
+        appendLog("Directorio de configuración: " + AppPaths.getConfigDirectory());
+        PlayerProfile startupProfile = backend.getProfileManager().getActiveProfile();
+        appendLog("Perfil: " + startupProfile.getUsername() + " · UUID " + startupProfile.getOfflineUuid()
+                + " · RAM " + backend.getConfig().getRamAllocation() + " MB · Versión "
+                + (selectedVersion.isBlank() ? "sin seleccionar" : selectedVersion) + ".");
         ensureCurrentJava();
         refreshLocalState();
         if (!onboardingActive) {
@@ -227,6 +255,9 @@ public final class ElipseFxApplication extends Application {
             heroVideo.dispose();
         }
         workers.shutdownNow();
+        if (streamCapture != null) {
+            streamCapture.close();
+        }
     }
 
     private void fitStageToScreen() {
@@ -284,9 +315,9 @@ public final class ElipseFxApplication extends Application {
             navbar.setVisible(visible);
             navbar.setManaged(visible);
         }
-        if (footer != null) {
-            footer.setVisible(visible);
-            footer.setManaged(visible);
+        if (footerArea != null) {
+            footerArea.setVisible(visible);
+            footerArea.setManaged(visible);
         }
     }
 
@@ -359,7 +390,9 @@ public final class ElipseFxApplication extends Application {
         shell.setTop(buildHeader());
         shell.setCenter(pageHost);
         footer = buildFooter();
-        shell.setBottom(footer);
+        footerArea = new VBox();
+        footerArea.getChildren().addAll(buildProgressPanel(), footer);
+        shell.setBottom(footerArea);
 
         overlay = new StackPane();
         overlay.getStyleClass().add("overlay-layer");
@@ -536,6 +569,138 @@ public final class ElipseFxApplication extends Application {
                 consoleButton
         );
         return footer;
+    }
+
+    private VBox buildProgressPanel() {
+        progressPanel = new VBox(6);
+        progressPanel.getStyleClass().add("progress-panel");
+        progressPanel.setPadding(new Insets(9, 24, 10, 24));
+        progressPanel.setVisible(false);
+        progressPanel.setManaged(false);
+
+        progressPhaseLabel = Ui.label("", "progress-phase");
+        progressDetailLabel = Ui.label("", "progress-detail");
+        progressDetailLabel.setMaxWidth(Double.MAX_VALUE);
+        progressDetailLabel.setTextOverrun(OverrunStyle.ELLIPSIS);
+        HBox.setHgrow(progressDetailLabel, Priority.ALWAYS);
+        progressPercentLabel = Ui.label("0%", "progress-percent");
+
+        HBox labels = new HBox(9,
+                Icons.icon("download", 15, "ic-tile"),
+                progressPhaseLabel,
+                progressDetailLabel,
+                progressPercentLabel);
+        labels.setAlignment(Pos.CENTER_LEFT);
+
+        progressBar = new ProgressBar(0);
+        progressBar.getStyleClass().add("progress-bar");
+        progressBar.setMaxWidth(Double.MAX_VALUE);
+        progressBar.setFocusTraversable(false);
+        progressBar.setAccessibleText("Progreso de descarga: 0%");
+
+        progressPanel.getChildren().addAll(labels, progressBar);
+        return progressPanel;
+    }
+
+    private void onDownloadProgress(DownloadProgress progress) {
+        if (progress == null) {
+            return;
+        }
+        if (Platform.isFxApplicationThread()) {
+            updateDownloadProgress(progress);
+        } else {
+            Platform.runLater(() -> updateDownloadProgress(progress));
+        }
+    }
+
+    private void updateDownloadProgress(DownloadProgress progress) {
+        if (progressPanel == null) {
+            return;
+        }
+        progressPhaseLabel.setText(progressPhaseText(progress.phase()));
+        progressDetailLabel.setText(progressDetailText(progress));
+        String percentText = progress.percent() + "%";
+        progressPercentLabel.setText(percentText);
+        progressBar.setProgress(progress.fraction());
+        progressBar.setAccessibleText("Progreso de descarga: " + percentText);
+        if (!progressPanel.isVisible()) {
+            progressPanel.setVisible(true);
+            progressPanel.setManaged(true);
+        }
+        if (operationInProgress.get() && footerStatusLabel != null) {
+            operationStatus = switch (progress.phase()) {
+                case METADATA -> progress.detail().isBlank() ? "Preparando descarga…" : progress.detail();
+                case CLIENT, LIBRARIES, ASSETS -> progressStatusText(progress.phase()) + " · " + percentText;
+                case PREPARING -> "Preparando inicio de Minecraft…";
+                case COMPLETE -> "Descarga completada";
+            };
+            refreshFooter();
+        }
+    }
+
+    private void resetDownloadProgress(String detail) {
+        updateDownloadProgress(DownloadProgress.metadata(detail));
+    }
+
+    private void hideDownloadProgress() {
+        if (progressPanel != null) {
+            progressPanel.setVisible(false);
+            progressPanel.setManaged(false);
+        }
+    }
+
+    private static String progressDetailText(DownloadProgress progress) {
+        String base = progress.detail().isBlank()
+                ? progressPhaseText(progress.phase())
+                : progress.detail();
+        if (progress.phase() == DownloadProgress.Phase.CLIENT
+                || progress.phase() == DownloadProgress.Phase.LIBRARIES
+                || progress.phase() == DownloadProgress.Phase.ASSETS) {
+            if (progress.bytesTotal() > 0) {
+                return base + " · " + formatBytes(progress.bytesDone())
+                        + " de " + formatBytes(progress.bytesTotal());
+            }
+            if (progress.filesTotal() > 0) {
+                return base + " · " + progress.filesDone() + " de " + progress.filesTotal() + " archivos";
+            }
+        }
+        return base;
+    }
+
+    private static String formatBytes(long bytes) {
+        if (bytes < 1024) {
+            return bytes + " B";
+        }
+        double value = bytes;
+        String[] units = {"KB", "MB", "GB"};
+        int unit = -1;
+        do {
+            value /= 1024.0;
+            unit++;
+        } while (value >= 1024.0 && unit < units.length - 1);
+        return String.format(Locale.ROOT, "%.1f %s", value, units[unit]);
+    }
+
+    private static String progressPhaseText(DownloadProgress.Phase phase) {
+        return switch (phase) {
+            case METADATA -> "Preparando descarga";
+            case CLIENT -> "Descargando cliente de Minecraft";
+            case LIBRARIES -> "Descargando librerías";
+            case ASSETS -> "Descargando recursos";
+            case PREPARING -> "Preparando inicio de Minecraft";
+            case COMPLETE -> "Descarga completada";
+        };
+    }
+
+    private static String progressStatusText(DownloadProgress.Phase phase) {
+        return switch (phase) {
+            case METADATA -> "Preparando descarga";
+            case CLIENT -> "Descargando cliente";
+            case LIBRARIES -> "Descargando librerías";
+            case ASSETS -> "Descargando recursos";
+            case PREPARING -> "Preparando inicio";
+            case COMPLETE -> "Descarga completada";
+        };
     }
 
     private void updateHeaderState() {
@@ -1351,15 +1516,17 @@ public final class ElipseFxApplication extends Application {
         operationStatus = "Preparando Minecraft " + version + "…";
         PlayerProfile profile = backend.getProfileManager().getActiveProfile();
         appendLog("Iniciando preparación de Minecraft " + version + " con el perfil " + profile.getUsername() + " (offline).");
+        resetDownloadProgress("Preparando Minecraft " + version + "…");
         renderCurrentPage();
         refreshFooter();
 
         workers.submit(() -> {
             try {
-                Process process = backend.launchVersion(version, this::appendLog);
+                Process process = backend.launchVersion(version, this::appendLog, this::onDownloadProgress);
                 Platform.runLater(() -> {
                     operationInProgress.set(false);
                     operationStatus = null;
+                    hideDownloadProgress();
                     activeProcess = process;
                     runningVersion = version;
                     appendLog("Proceso de Minecraft iniciado (PID " + process.pid() + "). El launcher puede cerrarse sin detenerlo.");
@@ -1377,9 +1544,11 @@ public final class ElipseFxApplication extends Application {
                     }));
                 });
             } catch (Exception error) {
+                error.printStackTrace(System.err);
                 Platform.runLater(() -> {
                     operationInProgress.set(false);
                     operationStatus = null;
+                    hideDownloadProgress();
                     appendLog("ERROR al iniciar Minecraft: " + safeMessage(error));
                     refreshLocalState();
                     renderCurrentPage();
@@ -1405,17 +1574,18 @@ public final class ElipseFxApplication extends Application {
         }
         transientStatus = null;
         operationStatus = (repair ? "Reparando Minecraft " : "Instalando Minecraft ") + versionId + "…";
-        appendLog((repair ? "Reparando archivos de Minecraft " : "Instalando Minecraft ") + versionId
-                + ". La descarga no informa porcentajes todavía.");
+        appendLog((repair ? "Reparando archivos de Minecraft " : "Instalando Minecraft ") + versionId + "…");
+        resetDownloadProgress((repair ? "Comprobando archivos de Minecraft " : "Preparando descarga de Minecraft ") + versionId + "…");
         renderCurrentPage();
         refreshFooter();
 
         workers.submit(() -> {
             try {
-                Path path = backend.installVersion(versionId);
+                Path path = backend.installVersion(versionId, this::onDownloadProgress);
                 Platform.runLater(() -> {
                     operationInProgress.set(false);
                     operationStatus = null;
+                    hideDownloadProgress();
                     appendLog("Instalación completada: " + path);
                     transientStatus = "Minecraft " + versionId + (repair ? " reparada" : " instalada");
                     refreshLocalState();
@@ -1424,9 +1594,11 @@ public final class ElipseFxApplication extends Application {
                     refreshFooter();
                 });
             } catch (Exception error) {
+                error.printStackTrace(System.err);
                 Platform.runLater(() -> {
                     operationInProgress.set(false);
                     operationStatus = null;
+                    hideDownloadProgress();
                     appendLog("ERROR de instalación: " + safeMessage(error));
                     refreshLocalState();
                     renderCurrentPage();
@@ -1594,6 +1766,7 @@ public final class ElipseFxApplication extends Application {
     void attachConsole(TextArea area, Label countLabel) {
         consoleArea = area;
         consoleCountLabel = countLabel;
+        flushPendingLogs();
         area.setText(consoleText());
         area.positionCaret(area.getLength());
         updateConsoleCount();
@@ -1610,32 +1783,87 @@ public final class ElipseFxApplication extends Application {
     }
 
     void appendLog(String message) {
-        String line = "[" + LocalTime.now().withNano(0) + "] " + message;
-        if (Platform.isFxApplicationThread()) {
-            appendLogOnFx(line);
-        } else {
-            Platform.runLater(() -> appendLogOnFx(line));
+        if (message == null) {
+            return;
+        }
+        String timestamp = "[" + LocalTime.now().withNano(0) + "] ";
+        String[] parts = message.split("\\R", -1);
+        boolean queued = false;
+        for (String part : parts) {
+            if (part == null) {
+                continue;
+            }
+            String trimmed = part.stripTrailing();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            pendingLogLines.add(timestamp + trimmed);
+            queued = true;
+        }
+        if (queued) {
+            scheduleLogDrain();
         }
     }
 
-    private void appendLogOnFx(String line) {
-        consoleLines.add(line);
-        while (consoleLines.size() > 2500) {
-            consoleLines.remove(0);
+    private void scheduleLogDrain() {
+        if (logDrainScheduled.compareAndSet(false, true)) {
+            Platform.runLater(this::drainPendingLogs);
+        }
+    }
+
+    private void drainPendingLogs() {
+        logDrainScheduled.set(false);
+        appendPendingBatch(600);
+        if (!pendingLogLines.isEmpty()) {
+            scheduleLogDrain();
+        }
+    }
+
+    /** Drains queued log lines immediately on the FX thread (used by console actions). */
+    private void flushPendingLogs() {
+        while (!pendingLogLines.isEmpty()) {
+            appendPendingBatch(1000);
+        }
+    }
+
+    private void appendPendingBatch(int limit) {
+        List<String> batch = new ArrayList<>();
+        for (int index = 0; index < limit; index++) {
+            String line = pendingLogLines.poll();
+            if (line == null) {
+                break;
+            }
+            batch.add(line);
+        }
+        if (batch.isEmpty()) {
+            return;
+        }
+        consoleLines.addAll(batch);
+        boolean trimmed = false;
+        if (consoleLines.size() > MAX_CONSOLE_LINES) {
+            int excess = consoleLines.size() - MAX_CONSOLE_LINES;
+            consoleLines.subList(0, excess).clear();
+            trimmed = true;
         }
         if (consoleArea != null) {
-            consoleArea.appendText(line + System.lineSeparator());
+            if (trimmed) {
+                consoleArea.setText(consoleText());
+            } else {
+                consoleArea.appendText(String.join(System.lineSeparator(), batch) + System.lineSeparator());
+            }
             consoleArea.positionCaret(consoleArea.getLength());
         }
         updateConsoleCount();
     }
 
     void copyConsoleLogs() {
+        flushPendingLogs();
         Ui.copyToClipboard(consoleText());
         setStatus("Logs copiados al portapapeles");
     }
 
     void clearConsole() {
+        pendingLogLines.clear();
         consoleLines.clear();
         if (consoleArea != null) {
             consoleArea.clear();
@@ -1654,6 +1882,7 @@ public final class ElipseFxApplication extends Application {
             return;
         }
         try {
+            flushPendingLogs();
             Files.writeString(file.toPath(), consoleText());
             setStatus("Logs exportados");
         } catch (IOException error) {

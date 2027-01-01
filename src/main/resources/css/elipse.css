@@ -323,6 +323,50 @@
     -fx-border-color: -elipse-border-subtle transparent transparent transparent;
     -fx-border-width: 1 0 0 0;
 }
+
+/* Progreso real de descarga/instalación (barra superior al pie de estado). */
+.progress-panel {
+    -fx-background-color: -elipse-surface-2;
+    -fx-border-color: -elipse-border-subtle transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+.progress-phase {
+    -fx-text-fill: -elipse-text-strong;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 11.5px;
+}
+.progress-detail {
+    -fx-text-fill: -elipse-muted;
+    -fx-font-size: 11px;
+}
+.progress-percent {
+    -fx-text-fill: -elipse-accent;
+    -fx-font-family: "Inter Bold";
+    -fx-font-size: 12px;
+    -fx-min-width: 40px;
+    -fx-alignment: center-right;
+}
+.progress-bar {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.progress-bar > .track {
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+    -fx-background-radius: 99;
+    -fx-background-insets: 0;
+    -fx-min-height: 6px;
+    -fx-pref-height: 6px;
+    -fx-max-height: 6px;
+}
+.progress-bar > .bar {
+    -fx-background-color: -elipse-accent;
+    -fx-background-radius: 99;
+    -fx-background-insets: 0;
+    -fx-min-height: 6px;
+    -fx-pref-height: 6px;
+    -fx-max-height: 6px;
+    -fx-padding: 0;
+}
 .status-text {
     -fx-text-fill: -elipse-muted-strong;
     -fx-font-size: 11.5px;
